@@ -1,531 +1,332 @@
-import { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import Notice from '../components/Notice';
 import { useTest } from '../context/TestContext';
 import { questions } from '../data/questions';
-import { LIKERT_SCALE, LikertValue, BigFiveTrait, Question } from '../types';
+import { AGE_BAND_LABELS, SEX_LABELS } from '../lib/format';
+import { hasOutdatedSession } from '../lib/storage';
 import {
-  ChevronLeft,
-  ChevronRight,
-  Check,
-  AlertCircle,
-  X,
-  Save,
-  CheckCircle,
-  Leaf,
-} from 'lucide-react';
+  LIKERT_SCALE,
+  LikertValue,
+  NormAgeBand,
+  NormGroup,
+  NormSex,
+  TestSession,
+} from '../types';
 
-const QUESTIONS_PER_STEP = 12;
-const TOTAL_STEPS = 10;
+/** Long enough to see the choice register, short enough not to wait. */
+const ADVANCE_DELAY_MS = 220;
+const SECONDS_PER_QUESTION = 7;
 
 export default function TestPage() {
-  const navigate = useNavigate();
-  const {
-    state,
-    startTest,
-    answerQuestion,
-    submitTest,
-    getProgress,
-    getResponseForQuestion,
-    canSubmit,
-  } = useTest();
+  const { state, startTest } = useTest();
 
-  const [currentStep, setCurrentStep] = useState(0);
-  const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
-  const [showExitConfirm, setShowExitConfirm] = useState(false);
-  const [stepSaved, setStepSaved] = useState<Set<number>>(new Set());
-  const [saveNotification, setSaveNotification] = useState(false);
-
-  // Get questions for a specific step
-  const getQuestionsForStep = (step: number): Question[] => {
-    const startIndex = step * QUESTIONS_PER_STEP;
-    return questions.slice(startIndex, startIndex + QUESTIONS_PER_STEP);
-  };
-
-  // Initialize test if no session
-  useEffect(() => {
-    if (!state.session) {
-      startTest();
-    }
-  }, [state.session, startTest]);
-
-  // Restore current step from session progress
-  useEffect(() => {
-    if (state.session && state.session.responses.length > 0) {
-      const answeredQuestionIds = new Set(
-        state.session.responses.map((r) => r.questionId),
-      );
-
-      // Find the first incomplete step
-      for (let step = 0; step < TOTAL_STEPS; step++) {
-        const stepQuestions = getQuestionsForStep(step);
-        const allAnswered = stepQuestions.every((q) =>
-          answeredQuestionIds.has(q.id),
-        );
-        if (!allAnswered) {
-          setCurrentStep(step);
-          break;
-        }
-        if (step === TOTAL_STEPS - 1) {
-          setCurrentStep(step);
-        }
-      }
-
-      // Mark completed steps as saved
-      const completedSteps = new Set<number>();
-      for (let step = 0; step < TOTAL_STEPS; step++) {
-        const stepQuestions = getQuestionsForStep(step);
-        const allAnswered = stepQuestions.every((q) =>
-          answeredQuestionIds.has(q.id),
-        );
-        if (allAnswered) {
-          completedSteps.add(step);
-        }
-      }
-      setStepSaved(completedSteps);
-    }
-  }, []);
-
-  // Redirect to results if test is complete
-  useEffect(() => {
-    if (state.results) {
-      navigate('/results');
-    }
-  }, [state.results, navigate]);
-
-  const progress = getProgress();
-
-  // Memoize current step questions
-  const currentStepQuestions = useMemo(
-    () => getQuestionsForStep(currentStep),
-    [currentStep],
-  );
-
-  // Check if all questions in current step are answered
-  const isCurrentStepComplete = useMemo(() => {
-    if (!state.session) return false;
-    const answeredIds = new Set(
-      state.session.responses.map((r) => r.questionId),
-    );
-    return currentStepQuestions.every((q) => answeredIds.has(q.id));
-  }, [state.session, currentStepQuestions]);
-
-  // Get count of answered questions in current step
-  const currentStepAnsweredCount = useMemo(() => {
-    if (!state.session) return 0;
-    const answeredIds = new Set(
-      state.session.responses.map((r) => r.questionId),
-    );
-    return currentStepQuestions.filter((q) => answeredIds.has(q.id)).length;
-  }, [state.session, currentStepQuestions]);
-
-  if (!state.session) {
-    return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="animate-pulse text-gray-500">Loading...</div>
-      </div>
-    );
+  if (!state.session) return <Intro onStart={startTest} />;
+  if (state.session.currentQuestionIndex >= questions.length) {
+    return <Finish session={state.session} />;
   }
+  return <Questionnaire session={state.session} />;
+}
 
-  const isLastStep = currentStep === TOTAL_STEPS - 1;
-  const isFirstStep = currentStep === 0;
-
-  const handleAnswer = (questionId: number, value: LikertValue) => {
-    answerQuestion(questionId, value);
-  };
-
-  const handleSaveStep = () => {
-    setStepSaved((prev) => new Set([...prev, currentStep]));
-    setSaveNotification(true);
-    setTimeout(() => setSaveNotification(false), 2000);
-  };
-
-  const handlePreviousStep = () => {
-    if (!isFirstStep) {
-      setCurrentStep(currentStep - 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
-  const handleNextStep = () => {
-    if (!isLastStep) {
-      setStepSaved((prev) => new Set([...prev, currentStep]));
-      setCurrentStep(currentStep + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  };
-
-  const handleGoToStep = (step: number) => {
-    setCurrentStep(step);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleSubmit = () => {
-    if (canSubmit()) {
-      submitTest();
-    } else {
-      setShowConfirmSubmit(true);
-    }
-  };
-
-  const getTraitLightColor = (trait: BigFiveTrait): string => {
-    const colors: Record<BigFiveTrait, string> = {
-      openness: 'bg-openness-light',
-      conscientiousness: 'bg-conscientiousness-light',
-      extraversion: 'bg-extraversion-light',
-      agreeableness: 'bg-agreeableness-light',
-      neuroticism: 'bg-neuroticism-light',
-    };
-    return colors[trait];
-  };
-
-  const getTraitBorderColor = (trait: BigFiveTrait): string => {
-    const colors: Record<BigFiveTrait, string> = {
-      openness: 'border-openness',
-      conscientiousness: 'border-conscientiousness',
-      extraversion: 'border-extraversion',
-      agreeableness: 'border-agreeableness',
-      neuroticism: 'border-neuroticism',
-    };
-    return colors[trait];
-  };
-
-  // Find unanswered questions
-  const answeredIds = new Set(state.session.responses.map((r) => r.questionId));
-  const unansweredQuestions = questions.filter((q) => !answeredIds.has(q.id));
-
-  // Get step completion status
-  const getStepStatus = (step: number) => {
-    const stepQuestions = getQuestionsForStep(step);
-    const answered = stepQuestions.filter((q) => answeredIds.has(q.id)).length;
-    return {
-      answered,
-      total: QUESTIONS_PER_STEP,
-      isComplete: answered === QUESTIONS_PER_STEP,
-      isCurrent: step === currentStep,
-    };
-  };
+function Intro({ onStart }: { onStart: (group: NormGroup) => void }) {
+  const [sex, setSex] = useState<NormSex>('any');
+  const [ageBand, setAgeBand] = useState<NormAgeBand>('any');
+  const [outdated] = useState(hasOutdatedSession);
 
   return (
-    <div className="min-h-[calc(100vh-12rem)] flex flex-col">
-      {/* Save Notification */}
-      {saveNotification && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 animate-fadeIn">
-          <div className="flex items-center gap-2 px-4 py-2 bg-sage-600 text-white rounded-xl shadow-soft">
-            <CheckCircle className="w-4 h-4" />
-            <span className="text-sm font-medium">Progress saved!</span>
-          </div>
+    <div className="mx-auto max-w-reading animate-rise px-5 py-10 sm:py-16">
+      <h1 className="text-heading-lg sm:text-display-md">Before you start</h1>
+      <p className="mt-5 text-lead">
+        You will see 120 short statements. Say how accurately each one describes
+        you. It takes about 15 minutes, and you can stop and come back.
+      </p>
+      <ul className="mt-6 list-disc space-y-2 pl-5">
+        <li>Answer as you are now, not as you would like to be.</li>
+        <li>
+          Compare yourself with people you know of the same sex and about your
+          age.
+        </li>
+        <li>Go with your first reaction. There are no right answers.</li>
+      </ul>
+
+      {outdated && (
+        <div className="mt-8">
+          <Notice title="Your earlier test needs a fresh start">
+            We replaced the questions with the published version, so answers to
+            the old ones no longer apply.
+          </Notice>
         </div>
       )}
 
-      {/* Progress Header */}
-      <div className="bg-white/80 backdrop-blur-md border-b border-sage-100 sticky top-16 z-40">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          {/* Step indicators */}
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <Leaf className="w-4 h-4 text-sage-500" />
-              <span className="text-sm font-medium text-warm-600">
-                Step {currentStep + 1} of {TOTAL_STEPS}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-medium text-warm-500">
-                {progress.answered} of {progress.total} questions (
-                {progress.percent}%)
-              </span>
-            </div>
-          </div>
+      <section className="mt-10 rounded-lg bg-lavender p-7 sm:p-10">
+        <h2 className="text-heading-md">Who should we compare you with?</h2>
+        <p className="mt-2">
+          Your scores show where you stand among people like you. Both answers
+          are optional and stay on this device.
+        </p>
+        <PillGroup
+          legend="Sex"
+          options={SEX_LABELS}
+          order={['female', 'male', 'any']}
+          value={sex}
+          onChange={setSex}
+        />
+        <PillGroup
+          legend="Age"
+          options={AGE_BAND_LABELS}
+          order={['under21', '21to40', '41to60', 'over60', 'any']}
+          value={ageBand}
+          onChange={setAgeBand}
+        />
+      </section>
 
-          {/* Step navigation dots - mobile optimized */}
-          <div className="flex items-center justify-center gap-1.5 sm:gap-2 mb-4 overflow-x-auto py-3">
-            {Array.from({ length: TOTAL_STEPS }, (_, i) => {
-              const status = getStepStatus(i);
-              return (
-                <button
-                  key={i}
-                  onClick={() => handleGoToStep(i)}
-                  className={`
-                    relative w-7 h-7 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-xs font-medium
-                    transition-all duration-300
-                    ${
-                      status.isCurrent
-                        ? 'bg-sage-600 text-white ring-2 ring-sage-300 ring-offset-2'
-                        : status.isComplete
-                          ? 'bg-sage-500 text-white'
-                          : status.answered > 0
-                            ? 'bg-sage-100 text-sage-700 border-2 border-sage-300'
-                            : 'bg-warm-100 text-warm-500 hover:bg-sage-100'
-                    }
-                  `}
-                  title={`Step ${i + 1}: ${status.answered}/${status.total} answered`}
-                >
-                  {status.isComplete && !status.isCurrent ? (
-                    <Check className="w-3.5 h-3.5" />
-                  ) : (
-                    i + 1
-                  )}
-                </button>
-              );
-            })}
-          </div>
+      <button
+        type="button"
+        className="btn-primary mt-10 w-full sm:w-auto"
+        onClick={() => onStart({ sex, ageBand })}
+      >
+        Start the test
+      </button>
+    </div>
+  );
+}
 
-          {/* Overall progress bar */}
-          <div className="h-2 bg-sage-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-sage-500 transition-all duration-500 ease-out"
-              style={{ width: `${progress.percent}%` }}
+interface PillGroupProps<T extends string> {
+  legend: string;
+  options: Record<T, string>;
+  order: T[];
+  value: T;
+  onChange: (value: T) => void;
+}
+
+function PillGroup<T extends string>({
+  legend,
+  options,
+  order,
+  value,
+  onChange,
+}: PillGroupProps<T>) {
+  return (
+    <fieldset className="mt-6">
+      <legend className="mb-3 font-bold">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {order.map((option) => (
+          <label key={option} className="cursor-pointer">
+            <input
+              type="radio"
+              name={legend}
+              value={option}
+              checked={value === option}
+              onChange={() => onChange(option)}
+              className="peer sr-only"
             />
-          </div>
-
-          {/* Current step progress */}
-          <div className="flex items-center justify-between mt-2 text-xs text-warm-500">
-            <span>
-              This step: {currentStepAnsweredCount}/{QUESTIONS_PER_STEP}{' '}
-              answered
+            <span className="flex min-h-[44px] items-center rounded-full bg-canvas px-5 font-semibold peer-checked:bg-primary peer-checked:text-white peer-focus-visible:shadow-focus">
+              {options[option]}
             </span>
-            {stepSaved.has(currentStep) && (
-              <span className="flex items-center gap-1 text-sage-600">
-                <Check className="w-3 h-3" />
-                Saved
-              </span>
-            )}
-          </div>
-        </div>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Questionnaire({ session }: { session: TestSession }) {
+  const { answerQuestion, goToQuestion } = useTest();
+  const timer = useRef<number>();
+
+  const index = session.currentQuestionIndex;
+  const question = questions[index];
+  const answer = session.responses.find(
+    (r) => r.questionId === question.id,
+  )?.value;
+  const minutesLeft = Math.ceil(
+    ((questions.length - session.responses.length) * SECONDS_PER_QUESTION) / 60,
+  );
+
+  const goTo = useCallback(
+    (next: number) => {
+      window.clearTimeout(timer.current);
+      goToQuestion(next);
+    },
+    [goToQuestion],
+  );
+
+  const choose = useCallback(
+    (value: LikertValue) => {
+      window.clearTimeout(timer.current);
+      answerQuestion(question.id, value);
+      timer.current = window.setTimeout(
+        () => goToQuestion(index + 1),
+        ADVANCE_DELAY_MS,
+      );
+    },
+    [answerQuestion, goToQuestion, question.id, index],
+  );
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.target instanceof Element && e.target.closest('input, select')) {
+        return;
+      }
+      if (/^[1-5]$/.test(e.key)) choose(Number(e.key) as LikertValue);
+      if (e.key === 'ArrowLeft' && index > 0) goTo(index - 1);
+      if (e.key === 'ArrowRight' && answer) goTo(index + 1);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [choose, goTo, index, answer]);
+
+  return (
+    <div className="container-content flex min-h-[calc(100vh-5rem)] flex-col pb-10 pt-4">
+      <div className="flex items-baseline justify-between gap-4 text-body-sm">
+        <span className="font-semibold">
+          Question {index + 1} of {questions.length}
+        </span>
+        <span className="text-muted">About {minutesLeft} min left</span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Questions answered"
+        aria-valuemin={0}
+        aria-valuemax={questions.length}
+        aria-valuenow={session.responses.length}
+        className="mt-3 h-2 overflow-hidden rounded-full bg-canvas-soft"
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-300"
+          style={{
+            width: `${(session.responses.length / questions.length) * 100}%`,
+          }}
+        />
       </div>
 
-      {/* Questions Grid */}
-      <div className="flex-1 py-6 sm:py-8 px-4">
-        <div className="max-w-5xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {currentStepQuestions.map((question, index) => {
-              const globalIndex = currentStep * QUESTIONS_PER_STEP + index;
-              const currentResponse = getResponseForQuestion(question.id);
+      <div className="flex flex-1 flex-col justify-center py-10">
+        <div aria-live="polite" className="flex min-h-[8rem] items-end justify-center sm:min-h-[10rem]">
+          <h1
+            key={question.id}
+            className="max-w-3xl animate-rise text-center text-heading-lg md:text-display-md"
+          >
+            {question.text}
+          </h1>
+        </div>
+        <p id="scale-hint" className="mt-5 text-center text-muted">
+          How accurately does this describe you?
+        </p>
 
-              return (
-                <div
-                  key={question.id}
-                  className={`
-                    card-zen border-l-4 transition-all duration-300
-                    ${
-                      currentResponse
-                        ? `${getTraitBorderColor(question.trait)} ${getTraitLightColor(question.trait)} bg-opacity-30`
-                        : 'border-sage-200'
-                    }
-                  `}
+        <div
+          role="group"
+          aria-describedby="scale-hint"
+          className="mt-8 grid gap-2.5 md:grid-cols-5 md:gap-4"
+        >
+          {LIKERT_SCALE.map(({ value, label }) => {
+            const selected = answer === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => choose(value)}
+                className={`flex min-h-[56px] items-center gap-4 rounded-md px-5 py-3 text-left font-semibold transition-transform duration-150 active:scale-[0.97] md:min-h-[128px] md:flex-col md:justify-center md:gap-3 md:text-center ${
+                  selected
+                    ? 'bg-primary text-white'
+                    : 'bg-primary-soft hover:shadow-[inset_0_0_0_2px_#1868db]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-caption ${
+                    selected ? 'bg-white text-primary' : 'bg-canvas'
+                  }`}
                 >
-                  {/* Question header */}
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-medium text-warm-400">
-                      Q{globalIndex + 1}
-                    </span>
-                    {/*  Hiding the traits can make the results page feel more rewarding, while keeping the questions part mysterious */}
-                    {/* <span
-                      className={`
-                        inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium
-                        ${getTraitLightColor(question.trait)} text-warm-700
-                      `}
-                    >
-                      {TRAIT_SHORT_LABELS[question.trait]}
-                    </span> */}
-                  </div>
-
-                  {/* Question text */}
-                  <p className="text-warm-700 font-medium mb-4 min-h-[3rem] leading-relaxed text-lg">
-                    "{question.text}"
-                  </p>
-
-                  {/* Likert scale options - mobile optimized */}
-                  <div className="flex items-center justify-between gap-1 sm:gap-2">
-                    {LIKERT_SCALE.map(({ value, shortLabel }) => {
-                      const isSelected = currentResponse === value;
-                      return (
-                        <button
-                          key={value}
-                          onClick={() => handleAnswer(question.id, value)}
-                          className={`
-                            flex-1 py-2.5 sm:py-2 px-1 rounded-xl text-xs sm:text-sm font-medium 
-                            transition-all duration-300
-                            ${
-                              isSelected
-                                ? 'bg-sage-600 text-white shadow-soft'
-                                : 'bg-sage-50 text-warm-600 hover:bg-sage-100'
-                            }
-                          `}
-                          title={shortLabel}
-                        >
-                          {value}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Scale labels */}
-                  <div className="flex justify-between mt-2 text-[10px] sm:text-xs text-warm-400">
-                    <span>Inaccurate</span>
-                    <span>Accurate</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Navigation */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-8 bg-white rounded-2xl p-4 shadow-soft border border-sage-100">
-            <button
-              onClick={handlePreviousStep}
-              disabled={isFirstStep}
-              className={`
-                w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-medium transition-all duration-300
-                ${
-                  isFirstStep
-                    ? 'text-warm-300 cursor-not-allowed'
-                    : 'text-warm-600 hover:text-sage-700 hover:bg-sage-50'
-                }
-              `}
-            >
-              <ChevronLeft className="w-5 h-5" />
-              <span className="hidden sm:inline">Previous</span>
-              <span className="sm:hidden">Back</span>
-            </button>
-
-            <button
-              onClick={handleSaveStep}
-              className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-warm-500 bg-warm-100 hover:text-sage-700 hover:bg-sage-50 transition-all duration-300"
-            >
-              <Save className="w-4 h-4" />
-              Save
-            </button>
-
-            {isLastStep ? (
-              <button
-                onClick={handleSubmit}
-                disabled={!isCurrentStepComplete && !canSubmit()}
-                className={`
-                  w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-medium transition-all duration-300
-                  ${
-                    canSubmit()
-                      ? 'bg-sage-600 text-white hover:bg-sage-700 shadow-soft'
-                      : 'bg-warm-100 text-warm-500 hover:bg-warm-200'
-                  }
-                `}
-              >
-                Complete Assessment
-                <Check className="w-5 h-5" />
+                  {value}
+                </span>
+                {label}
               </button>
-            ) : (
-              <button
-                onClick={handleNextStep}
-                className={`
-                  w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-medium transition-all duration-300
-                  ${
-                    isCurrentStepComplete
-                      ? 'bg-sage-600 text-white hover:bg-sage-700 shadow-soft'
-                      : 'text-warm-600 hover:text-sage-700 hover:bg-sage-50'
-                  }
-                `}
-              >
-                <span className="hidden sm:inline">Next Step</span>
-                <span className="sm:hidden">Next</span>
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            )}
-          </div>
-
-          {/* Exit button */}
-          <div className="text-center mt-6">
-            <button
-              onClick={() => setShowExitConfirm(true)}
-              className="text-sm text-warm-500 hover:text-sage-600 transition-colors"
-            >
-              Save & Exit
-            </button>
-          </div>
+            );
+          })}
         </div>
+        <p className="mt-6 hidden text-center text-body-sm text-muted md:block">
+          Press 1 to 5 to answer, and the left arrow to go back.
+        </p>
       </div>
 
-      {/* Submit Confirmation Modal */}
-      {showConfirmSubmit && (
-        <div className="fixed inset-0 bg-warm-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full animate-fadeIn shadow-soft-lg">
-            <div className="flex items-center gap-3 text-extraversion mb-4">
-              <AlertCircle className="w-6 h-6" />
-              <h3 className="text-lg font-serif font-semibold text-warm-800">
-                Almost There
-              </h3>
-            </div>
-            <p className="text-warm-600 mb-4">
-              You have {unansweredQuestions.length} unanswered question
-              {unansweredQuestions.length !== 1 ? 's' : ''}. Please complete all
-              questions before finishing.
-            </p>
-            <div className="max-h-32 overflow-y-auto mb-4">
-              <div className="flex flex-wrap gap-2">
-                {Array.from({ length: TOTAL_STEPS }, (_, step) => {
-                  const status = getStepStatus(step);
-                  if (!status.isComplete) {
-                    return (
-                      <button
-                        key={step}
-                        onClick={() => {
-                          handleGoToStep(step);
-                          setShowConfirmSubmit(false);
-                        }}
-                        className="px-3 py-1.5 bg-sage-100 text-sage-700 rounded-lg text-sm hover:bg-sage-200 transition-colors"
-                      >
-                        Step {step + 1} ({status.answered}/{status.total})
-                      </button>
-                    );
-                  }
-                  return null;
-                })}
-              </div>
-            </div>
-            <button
-              onClick={() => setShowConfirmSubmit(false)}
-              className="w-full py-2.5 bg-sage-600 text-white rounded-xl font-medium hover:bg-sage-700 transition-colors"
-            >
-              Continue Assessment
-            </button>
-          </div>
-        </div>
-      )}
+      <div className="flex items-center justify-between gap-4">
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={index === 0}
+          onClick={() => goTo(index - 1)}
+        >
+          <ArrowLeft aria-hidden="true" className="h-5 w-5" />
+          Back
+        </button>
+        <Link to="/" className="flex min-h-[44px] items-center text-body-sm text-muted hover:underline">
+          Save and exit
+        </Link>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={!answer}
+          onClick={() => goTo(index + 1)}
+        >
+          Next
+          <ArrowRight aria-hidden="true" className="h-5 w-5" />
+        </button>
+      </div>
+    </div>
+  );
+}
 
-      {/* Exit Confirmation Modal */}
-      {showExitConfirm && (
-        <div className="fixed inset-0 bg-warm-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-md w-full animate-fadeIn shadow-soft-lg">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-serif font-semibold text-warm-800">
-                Save Progress?
-              </h3>
-              <button
-                onClick={() => setShowExitConfirm(false)}
-                className="p-1.5 hover:bg-sage-100 rounded-xl transition-colors"
-              >
-                <X className="w-5 h-5 text-warm-500" />
-              </button>
-            </div>
-            <p className="text-warm-600 mb-6">
-              Your progress ({progress.answered} of {progress.total} questions)
-              has been saved. You can continue your journey anytime.
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={() => setShowExitConfirm(false)}
-                className="flex-1 py-2.5 bg-sage-50 text-sage-700 rounded-xl font-medium hover:bg-sage-100 transition-colors"
-              >
-                Continue
-              </button>
-              <button
-                onClick={() => navigate('/')}
-                className="flex-1 py-2.5 bg-sage-600 text-white rounded-xl font-medium hover:bg-sage-700 transition-colors"
-              >
-                Exit
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+function Finish({ session }: { session: TestSession }) {
+  const { submitTest, goToQuestion } = useTest();
+  const navigate = useNavigate();
+
+  const answered = new Set(session.responses.map((r) => r.questionId));
+  const firstMissing = questions.findIndex((q) => !answered.has(q.id));
+  const missing = questions.length - answered.size;
+
+  return (
+    <div className="mx-auto flex max-w-reading animate-rise flex-col items-center px-5 py-20 text-center sm:py-28">
+      <h1 className="text-heading-lg sm:text-display-md">
+        {missing === 0 ? 'That was the last one' : 'Almost there'}
+      </h1>
+      <p className="mt-5 text-lead">
+        {missing === 0
+          ? 'All 120 answers are in. You can still go back and change any of them.'
+          : `${missing} ${missing === 1 ? 'question has' : 'questions have'} no answer yet.`}
+      </p>
+      <div className="mt-10 flex w-full flex-col justify-center gap-3 sm:w-auto sm:flex-row">
+        {missing === 0 ? (
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              if (submitTest(session)) navigate('/results');
+            }}
+          >
+            See my results
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => goToQuestion(firstMissing)}
+          >
+            Answer the rest
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => goToQuestion(questions.length - 1)}
+        >
+          Go back
+        </button>
+      </div>
     </div>
   );
 }

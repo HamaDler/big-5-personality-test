@@ -1,957 +1,160 @@
 /**
- * IPIP-NEO-120 Question Bank
+ * IPIP-NEO-120 question bank (Johnson, 2014).
  *
- * This file contains all 120 items from the IPIP representation of the NEO-PI-R.
- * Items are from the public domain International Personality Item Pool (ipip.ori.org).
+ * All 120 items, their keys and their order are those of the published
+ * inventory, checked against https://ipip.ori.org/30FacetNEO-PI-RItems.htm and
+ * the author's questionnaire at https://osf.io/tbmh5/. The only change is the
+ * leading "I", so that each item reads as a full sentence.
  *
- * Structure:
- * - 5 Big Five traits
- * - 6 facets per trait (30 total)
- * - 4 items per facet (120 total)
- * - 2 positively keyed + 2 negatively keyed items per facet
- *
- * Scoring:
- * - Regular items: 1=Very Inaccurate to 5=Very Accurate
- * - Reverse-scored items: 5=Very Inaccurate to 1=Very Accurate (6 - response)
+ * The order interleaves the five traits, so neighbouring questions never
+ * measure the same thing. 55 items are reverse-keyed. The norms in norms.json
+ * only apply to exactly these items: do not edit, add or remove any without
+ * rebuilding the norms.
  */
 
-import { Question } from '../types';
+import { BigFiveTrait, Facet, Question } from '../types';
 
-export const questions: Question[] = [
-  // ============================================================================
-  // OPENNESS TO EXPERIENCE
-  // ============================================================================
+/** Bump when items change, so saved sessions and results are not mixed up. */
+export const QUESTIONNAIRE_VERSION = 2;
 
-  // O1: Imagination
-  {
-    id: 1,
-    text: 'I have a vivid imagination.',
-    trait: 'openness',
-    facet: 'imagination',
-    reverseScored: false,
-  },
-  {
-    id: 2,
-    text: 'I have difficulty imagining things.',
-    trait: 'openness',
-    facet: 'imagination',
-    reverseScored: true,
-  },
-  {
-    id: 3,
-    text: 'I love to daydream.',
-    trait: 'openness',
-    facet: 'imagination',
-    reverseScored: false,
-  },
-  {
-    id: 4,
-    text: 'I seldom daydream.',
-    trait: 'openness',
-    facet: 'imagination',
-    reverseScored: true,
-  },
+const FORWARD = false;
+const REVERSED = true;
 
-  // O2: Artistic Interests
-  {
-    id: 5,
-    text: 'I believe in the importance of art.',
-    trait: 'openness',
-    facet: 'artistic_interests',
-    reverseScored: false,
-  },
-  {
-    id: 6,
-    text: 'I am not interested in abstract ideas.',
-    trait: 'openness',
-    facet: 'artistic_interests',
-    reverseScored: true,
-  },
-  {
-    id: 7,
-    text: 'I see beauty in things that others might not notice.',
-    trait: 'openness',
-    facet: 'artistic_interests',
-    reverseScored: false,
-  },
-  {
-    id: 8,
-    text: 'I do not like art.',
-    trait: 'openness',
-    facet: 'artistic_interests',
-    reverseScored: true,
-  },
-
-  // O3: Emotionality
-  {
-    id: 9,
-    text: 'I experience my emotions intensely.',
-    trait: 'openness',
-    facet: 'emotionality',
-    reverseScored: false,
-  },
-  {
-    id: 10,
-    text: 'I seldom get emotional.',
-    trait: 'openness',
-    facet: 'emotionality',
-    reverseScored: true,
-  },
-  {
-    id: 11,
-    text: "I feel others' emotions.",
-    trait: 'openness',
-    facet: 'emotionality',
-    reverseScored: false,
-  },
-  {
-    id: 12,
-    text: 'I seldom notice my emotional reactions.',
-    trait: 'openness',
-    facet: 'emotionality',
-    reverseScored: true,
-  },
-
-  // O4: Adventurousness
-  {
-    id: 13,
-    text: 'I prefer variety to routine.',
-    trait: 'openness',
-    facet: 'adventurousness',
-    reverseScored: false,
-  },
-  {
-    id: 14,
-    text: 'I prefer to stick with things that I know.',
-    trait: 'openness',
-    facet: 'adventurousness',
-    reverseScored: true,
-  },
-  {
-    id: 15,
-    text: 'I like to visit new places.',
-    trait: 'openness',
-    facet: 'adventurousness',
-    reverseScored: false,
-  },
-  {
-    id: 16,
-    text: 'I am attached to conventional ways.',
-    trait: 'openness',
-    facet: 'adventurousness',
-    reverseScored: true,
-  },
-
-  // O5: Intellect
-  {
-    id: 17,
-    text: 'I like to solve complex problems.',
-    trait: 'openness',
-    facet: 'intellect',
-    reverseScored: false,
-  },
-  {
-    id: 18,
-    text: 'I avoid philosophical discussions.',
-    trait: 'openness',
-    facet: 'intellect',
-    reverseScored: true,
-  },
-  {
-    id: 19,
-    text: 'I enjoy thinking about things.',
-    trait: 'openness',
-    facet: 'intellect',
-    reverseScored: false,
-  },
-  {
-    id: 20,
-    text: 'I have difficulty understanding abstract ideas.',
-    trait: 'openness',
-    facet: 'intellect',
-    reverseScored: true,
-  },
-
-  // O6: Liberalism
-  {
-    id: 21,
-    text: 'I tend to vote for liberal political candidates.',
-    trait: 'openness',
-    facet: 'liberalism',
-    reverseScored: false,
-  },
-  {
-    id: 22,
-    text: 'I believe that we should be tough on crime.',
-    trait: 'openness',
-    facet: 'liberalism',
-    reverseScored: true,
-  },
-  {
-    id: 23,
-    text: 'I believe in human goodness.',
-    trait: 'openness',
-    facet: 'liberalism',
-    reverseScored: false,
-  },
-  {
-    id: 24,
-    text: 'I tend to vote for conservative political candidates.',
-    trait: 'openness',
-    facet: 'liberalism',
-    reverseScored: true,
-  },
-
-  // ============================================================================
-  // CONSCIENTIOUSNESS
-  // ============================================================================
-
-  // C1: Self-Efficacy
-  {
-    id: 25,
-    text: 'I complete tasks successfully.',
-    trait: 'conscientiousness',
-    facet: 'self_efficacy',
-    reverseScored: false,
-  },
-  {
-    id: 26,
-    text: 'I misjudge situations.',
-    trait: 'conscientiousness',
-    facet: 'self_efficacy',
-    reverseScored: true,
-  },
-  {
-    id: 27,
-    text: 'I excel in what I do.',
-    trait: 'conscientiousness',
-    facet: 'self_efficacy',
-    reverseScored: false,
-  },
-  {
-    id: 28,
-    text: "I don't understand things.",
-    trait: 'conscientiousness',
-    facet: 'self_efficacy',
-    reverseScored: true,
-  },
-
-  // C2: Orderliness
-  {
-    id: 29,
-    text: 'I like order.',
-    trait: 'conscientiousness',
-    facet: 'orderliness',
-    reverseScored: false,
-  },
-  {
-    id: 30,
-    text: 'I leave my belongings around.',
-    trait: 'conscientiousness',
-    facet: 'orderliness',
-    reverseScored: true,
-  },
-  {
-    id: 31,
-    text: 'I like to tidy up.',
-    trait: 'conscientiousness',
-    facet: 'orderliness',
-    reverseScored: false,
-  },
-  {
-    id: 32,
-    text: 'I often forget to put things back in their proper place.',
-    trait: 'conscientiousness',
-    facet: 'orderliness',
-    reverseScored: true,
-  },
-
-  // C3: Dutifulness
-  {
-    id: 33,
-    text: 'I try to follow the rules.',
-    trait: 'conscientiousness',
-    facet: 'dutifulness',
-    reverseScored: false,
-  },
-  {
-    id: 34,
-    text: 'I break rules.',
-    trait: 'conscientiousness',
-    facet: 'dutifulness',
-    reverseScored: true,
-  },
-  {
-    id: 35,
-    text: 'I keep my promises.',
-    trait: 'conscientiousness',
-    facet: 'dutifulness',
-    reverseScored: false,
-  },
-  {
-    id: 36,
-    text: 'I break my promises.',
-    trait: 'conscientiousness',
-    facet: 'dutifulness',
-    reverseScored: true,
-  },
-
-  // C4: Achievement-Striving
-  {
-    id: 37,
-    text: 'I work hard.',
-    trait: 'conscientiousness',
-    facet: 'achievement_striving',
-    reverseScored: false,
-  },
-  {
-    id: 38,
-    text: 'I do just enough work to get by.',
-    trait: 'conscientiousness',
-    facet: 'achievement_striving',
-    reverseScored: true,
-  },
-  {
-    id: 39,
-    text: 'I go straight for the goal.',
-    trait: 'conscientiousness',
-    facet: 'achievement_striving',
-    reverseScored: false,
-  },
-  {
-    id: 40,
-    text: 'I am not highly motivated to succeed.',
-    trait: 'conscientiousness',
-    facet: 'achievement_striving',
-    reverseScored: true,
-  },
-
-  // C5: Self-Discipline
-  {
-    id: 41,
-    text: 'I get chores done right away.',
-    trait: 'conscientiousness',
-    facet: 'self_discipline',
-    reverseScored: false,
-  },
-  {
-    id: 42,
-    text: 'I waste my time.',
-    trait: 'conscientiousness',
-    facet: 'self_discipline',
-    reverseScored: true,
-  },
-  {
-    id: 43,
-    text: 'I carry out my plans.',
-    trait: 'conscientiousness',
-    facet: 'self_discipline',
-    reverseScored: false,
-  },
-  {
-    id: 44,
-    text: 'I have difficulty starting tasks.',
-    trait: 'conscientiousness',
-    facet: 'self_discipline',
-    reverseScored: true,
-  },
-
-  // C6: Cautiousness
-  {
-    id: 45,
-    text: 'I avoid mistakes.',
-    trait: 'conscientiousness',
-    facet: 'cautiousness',
-    reverseScored: false,
-  },
-  {
-    id: 46,
-    text: 'I rush into things.',
-    trait: 'conscientiousness',
-    facet: 'cautiousness',
-    reverseScored: true,
-  },
-  {
-    id: 47,
-    text: 'I make plans and stick to them.',
-    trait: 'conscientiousness',
-    facet: 'cautiousness',
-    reverseScored: false,
-  },
-  {
-    id: 48,
-    text: 'I do things without thinking.',
-    trait: 'conscientiousness',
-    facet: 'cautiousness',
-    reverseScored: true,
-  },
-
-  // ============================================================================
-  // EXTRAVERSION
-  // ============================================================================
-
-  // E1: Friendliness
-  {
-    id: 49,
-    text: 'I make friends easily.',
-    trait: 'extraversion',
-    facet: 'friendliness',
-    reverseScored: false,
-  },
-  {
-    id: 50,
-    text: 'I am hard to get to know.',
-    trait: 'extraversion',
-    facet: 'friendliness',
-    reverseScored: true,
-  },
-  {
-    id: 51,
-    text: 'I warm up quickly to others.',
-    trait: 'extraversion',
-    facet: 'friendliness',
-    reverseScored: false,
-  },
-  {
-    id: 52,
-    text: 'I keep others at a distance.',
-    trait: 'extraversion',
-    facet: 'friendliness',
-    reverseScored: true,
-  },
-
-  // E2: Gregariousness
-  {
-    id: 53,
-    text: 'I love large parties.',
-    trait: 'extraversion',
-    facet: 'gregariousness',
-    reverseScored: false,
-  },
-  {
-    id: 54,
-    text: 'I prefer to be alone.',
-    trait: 'extraversion',
-    facet: 'gregariousness',
-    reverseScored: true,
-  },
-  {
-    id: 55,
-    text: 'I enjoy being part of a group.',
-    trait: 'extraversion',
-    facet: 'gregariousness',
-    reverseScored: false,
-  },
-  {
-    id: 56,
-    text: 'I avoid crowds.',
-    trait: 'extraversion',
-    facet: 'gregariousness',
-    reverseScored: true,
-  },
-
-  // E3: Assertiveness
-  {
-    id: 57,
-    text: 'I take charge.',
-    trait: 'extraversion',
-    facet: 'assertiveness',
-    reverseScored: false,
-  },
-  {
-    id: 58,
-    text: 'I wait for others to lead the way.',
-    trait: 'extraversion',
-    facet: 'assertiveness',
-    reverseScored: true,
-  },
-  {
-    id: 59,
-    text: 'I try to lead others.',
-    trait: 'extraversion',
-    facet: 'assertiveness',
-    reverseScored: false,
-  },
-  {
-    id: 60,
-    text: 'I keep in the background.',
-    trait: 'extraversion',
-    facet: 'assertiveness',
-    reverseScored: true,
-  },
-
-  // E4: Activity Level
-  {
-    id: 61,
-    text: 'I am always busy.',
-    trait: 'extraversion',
-    facet: 'activity_level',
-    reverseScored: false,
-  },
-  {
-    id: 62,
-    text: 'I like to take it easy.',
-    trait: 'extraversion',
-    facet: 'activity_level',
-    reverseScored: true,
-  },
-  {
-    id: 63,
-    text: 'I am always on the go.',
-    trait: 'extraversion',
-    facet: 'activity_level',
-    reverseScored: false,
-  },
-  {
-    id: 64,
-    text: 'I do a lot in my spare time.',
-    trait: 'extraversion',
-    facet: 'activity_level',
-    reverseScored: false,
-  },
-
-  // E5: Excitement-Seeking
-  {
-    id: 65,
-    text: 'I love excitement.',
-    trait: 'extraversion',
-    facet: 'excitement_seeking',
-    reverseScored: false,
-  },
-  {
-    id: 66,
-    text: 'I would never go hang gliding or bungee jumping.',
-    trait: 'extraversion',
-    facet: 'excitement_seeking',
-    reverseScored: true,
-  },
-  {
-    id: 67,
-    text: 'I seek adventure.',
-    trait: 'extraversion',
-    facet: 'excitement_seeking',
-    reverseScored: false,
-  },
-  {
-    id: 68,
-    text: 'I dislike loud music.',
-    trait: 'extraversion',
-    facet: 'excitement_seeking',
-    reverseScored: true,
-  },
-
-  // E6: Cheerfulness
-  {
-    id: 69,
-    text: 'I radiate joy.',
-    trait: 'extraversion',
-    facet: 'cheerfulness',
-    reverseScored: false,
-  },
-  {
-    id: 70,
-    text: 'I am not easily amused.',
-    trait: 'extraversion',
-    facet: 'cheerfulness',
-    reverseScored: true,
-  },
-  {
-    id: 71,
-    text: 'I have a lot of fun.',
-    trait: 'extraversion',
-    facet: 'cheerfulness',
-    reverseScored: false,
-  },
-  {
-    id: 72,
-    text: 'I seldom joke around.',
-    trait: 'extraversion',
-    facet: 'cheerfulness',
-    reverseScored: true,
-  },
-
-  // ============================================================================
-  // AGREEABLENESS
-  // ============================================================================
-
-  // A1: Trust
-  {
-    id: 73,
-    text: 'I trust others.',
-    trait: 'agreeableness',
-    facet: 'trust',
-    reverseScored: false,
-  },
-  {
-    id: 74,
-    text: 'I distrust people.',
-    trait: 'agreeableness',
-    facet: 'trust',
-    reverseScored: true,
-  },
-  {
-    id: 75,
-    text: 'I believe that others have good intentions.',
-    trait: 'agreeableness',
-    facet: 'trust',
-    reverseScored: false,
-  },
-  {
-    id: 76,
-    text: 'I suspect hidden motives in others.',
-    trait: 'agreeableness',
-    facet: 'trust',
-    reverseScored: true,
-  },
-
-  // A2: Morality
-  {
-    id: 77,
-    text: 'I would never cheat on my taxes.',
-    trait: 'agreeableness',
-    facet: 'morality',
-    reverseScored: false,
-  },
-  {
-    id: 78,
-    text: 'I use flattery to get ahead.',
-    trait: 'agreeableness',
-    facet: 'morality',
-    reverseScored: true,
-  },
-  {
-    id: 79,
-    text: 'I stick to my principles.',
-    trait: 'agreeableness',
-    facet: 'morality',
-    reverseScored: false,
-  },
-  {
-    id: 80,
-    text: 'I pretend to be concerned for others.',
-    trait: 'agreeableness',
-    facet: 'morality',
-    reverseScored: true,
-  },
-
-  // A3: Altruism
-  {
-    id: 81,
-    text: 'I love to help others.',
-    trait: 'agreeableness',
-    facet: 'altruism',
-    reverseScored: false,
-  },
-  {
-    id: 82,
-    text: 'I am indifferent to the feelings of others.',
-    trait: 'agreeableness',
-    facet: 'altruism',
-    reverseScored: true,
-  },
-  {
-    id: 83,
-    text: 'I anticipate the needs of others.',
-    trait: 'agreeableness',
-    facet: 'altruism',
-    reverseScored: false,
-  },
-  {
-    id: 84,
-    text: 'I look down on others.',
-    trait: 'agreeableness',
-    facet: 'altruism',
-    reverseScored: true,
-  },
-
-  // A4: Cooperation
-  {
-    id: 85,
-    text: 'I am easy to satisfy.',
-    trait: 'agreeableness',
-    facet: 'cooperation',
-    reverseScored: false,
-  },
-  {
-    id: 86,
-    text: 'I have a sharp tongue.',
-    trait: 'agreeableness',
-    facet: 'cooperation',
-    reverseScored: true,
-  },
-  {
-    id: 87,
-    text: "I can't stand confrontations.",
-    trait: 'agreeableness',
-    facet: 'cooperation',
-    reverseScored: false,
-  },
-  {
-    id: 88,
-    text: 'I love a good fight.',
-    trait: 'agreeableness',
-    facet: 'cooperation',
-    reverseScored: true,
-  },
-
-  // A5: Modesty
-  {
-    id: 89,
-    text: 'I dislike being the center of attention.',
-    trait: 'agreeableness',
-    facet: 'modesty',
-    reverseScored: false,
-  },
-  {
-    id: 90,
-    text: 'I think highly of myself.',
-    trait: 'agreeableness',
-    facet: 'modesty',
-    reverseScored: true,
-  },
-  {
-    id: 91,
-    text: 'I seldom toot my own horn.',
-    trait: 'agreeableness',
-    facet: 'modesty',
-    reverseScored: false,
-  },
-  {
-    id: 92,
-    text: 'I believe that I am better than others.',
-    trait: 'agreeableness',
-    facet: 'modesty',
-    reverseScored: true,
-  },
-
-  // A6: Sympathy
-  {
-    id: 93,
-    text: 'I sympathize with the homeless.',
-    trait: 'agreeableness',
-    facet: 'sympathy',
-    reverseScored: false,
-  },
-  {
-    id: 94,
-    text: 'I believe in an eye for an eye.',
-    trait: 'agreeableness',
-    facet: 'sympathy',
-    reverseScored: true,
-  },
-  {
-    id: 95,
-    text: 'I feel sympathy for those who are worse off than myself.',
-    trait: 'agreeableness',
-    facet: 'sympathy',
-    reverseScored: false,
-  },
-  {
-    id: 96,
-    text: 'I try not to think about the needy.',
-    trait: 'agreeableness',
-    facet: 'sympathy',
-    reverseScored: true,
-  },
-
-  // ============================================================================
-  // NEUROTICISM (Scored as Emotional Stability for positive framing)
-  // ============================================================================
-
-  // N1: Anxiety
-  {
-    id: 97,
-    text: 'I worry about things.',
-    trait: 'neuroticism',
-    facet: 'anxiety',
-    reverseScored: false,
-  },
-  {
-    id: 98,
-    text: 'I am relaxed most of the time.',
-    trait: 'neuroticism',
-    facet: 'anxiety',
-    reverseScored: true,
-  },
-  {
-    id: 99,
-    text: 'I fear for the worst.',
-    trait: 'neuroticism',
-    facet: 'anxiety',
-    reverseScored: false,
-  },
-  {
-    id: 100,
-    text: 'I am not easily bothered by things.',
-    trait: 'neuroticism',
-    facet: 'anxiety',
-    reverseScored: true,
-  },
-
-  // N2: Anger
-  {
-    id: 101,
-    text: 'I get angry easily.',
-    trait: 'neuroticism',
-    facet: 'anger',
-    reverseScored: false,
-  },
-  {
-    id: 102,
-    text: 'I rarely get irritated.',
-    trait: 'neuroticism',
-    facet: 'anger',
-    reverseScored: true,
-  },
-  {
-    id: 103,
-    text: 'I lose my temper.',
-    trait: 'neuroticism',
-    facet: 'anger',
-    reverseScored: false,
-  },
-  {
-    id: 104,
-    text: 'I seldom get mad.',
-    trait: 'neuroticism',
-    facet: 'anger',
-    reverseScored: true,
-  },
-
-  // N3: Depression
-  {
-    id: 105,
-    text: 'I often feel blue.',
-    trait: 'neuroticism',
-    facet: 'depression',
-    reverseScored: false,
-  },
-  {
-    id: 106,
-    text: 'I feel comfortable with myself.',
-    trait: 'neuroticism',
-    facet: 'depression',
-    reverseScored: true,
-  },
-  {
-    id: 107,
-    text: 'I dislike myself.',
-    trait: 'neuroticism',
-    facet: 'depression',
-    reverseScored: false,
-  },
-  {
-    id: 108,
-    text: 'I am very pleased with myself.',
-    trait: 'neuroticism',
-    facet: 'depression',
-    reverseScored: true,
-  },
-
-  // N4: Self-Consciousness
-  {
-    id: 109,
-    text: 'I am easily intimidated.',
-    trait: 'neuroticism',
-    facet: 'self_consciousness',
-    reverseScored: false,
-  },
-  {
-    id: 110,
-    text: 'I am not embarrassed easily.',
-    trait: 'neuroticism',
-    facet: 'self_consciousness',
-    reverseScored: true,
-  },
-  {
-    id: 111,
-    text: 'I am afraid that I will do the wrong thing.',
-    trait: 'neuroticism',
-    facet: 'self_consciousness',
-    reverseScored: false,
-  },
-  {
-    id: 112,
-    text: 'I am comfortable in unfamiliar situations.',
-    trait: 'neuroticism',
-    facet: 'self_consciousness',
-    reverseScored: true,
-  },
-
-  // N5: Immoderation
-  {
-    id: 113,
-    text: 'I go on binges.',
-    trait: 'neuroticism',
-    facet: 'immoderation',
-    reverseScored: false,
-  },
-  {
-    id: 114,
-    text: 'I easily resist temptations.',
-    trait: 'neuroticism',
-    facet: 'immoderation',
-    reverseScored: true,
-  },
-  {
-    id: 115,
-    text: 'I love to eat.',
-    trait: 'neuroticism',
-    facet: 'immoderation',
-    reverseScored: false,
-  },
-  {
-    id: 116,
-    text: 'I am able to control my cravings.',
-    trait: 'neuroticism',
-    facet: 'immoderation',
-    reverseScored: true,
-  },
-
-  // N6: Vulnerability
-  {
-    id: 117,
-    text: 'I panic easily.',
-    trait: 'neuroticism',
-    facet: 'vulnerability',
-    reverseScored: false,
-  },
-  {
-    id: 118,
-    text: 'I remain calm under pressure.',
-    trait: 'neuroticism',
-    facet: 'vulnerability',
-    reverseScored: true,
-  },
-  {
-    id: 119,
-    text: 'I become overwhelmed by events.',
-    trait: 'neuroticism',
-    facet: 'vulnerability',
-    reverseScored: false,
-  },
-  {
-    id: 120,
-    text: 'I can handle complex problems.',
-    trait: 'neuroticism',
-    facet: 'vulnerability',
-    reverseScored: true,
-  },
-];
-
-// Validate question count
-if (questions.length !== 120) {
-  console.error(`Expected 120 questions, got ${questions.length}`);
+function item(
+  id: number,
+  text: string,
+  trait: BigFiveTrait,
+  facet: Facet,
+  reverseScored: boolean,
+): Question {
+  return { id, text, trait, facet, reverseScored };
 }
 
-// Export utility functions
-export const getQuestionsByTrait = (trait: string) =>
-  questions.filter((q) => q.trait === trait);
+export const questions: Question[] = [
+  item(1, 'I worry about things.', 'neuroticism', 'anxiety', FORWARD),
+  item(2, 'I make friends easily.', 'extraversion', 'friendliness', FORWARD),
+  item(3, 'I have a vivid imagination.', 'openness', 'imagination', FORWARD),
+  item(4, 'I trust others.', 'agreeableness', 'trust', FORWARD),
+  item(5, 'I complete tasks successfully.', 'conscientiousness', 'self_efficacy', FORWARD),
+  item(6, 'I get angry easily.', 'neuroticism', 'anger', FORWARD),
+  item(7, 'I love large parties.', 'extraversion', 'gregariousness', FORWARD),
+  item(8, 'I believe in the importance of art.', 'openness', 'artistic_interests', FORWARD),
+  item(9, 'I use others for my own ends.', 'agreeableness', 'morality', REVERSED),
+  item(10, 'I like to tidy up.', 'conscientiousness', 'orderliness', FORWARD),
+  item(11, 'I often feel blue.', 'neuroticism', 'depression', FORWARD),
+  item(12, 'I take charge.', 'extraversion', 'assertiveness', FORWARD),
+  item(13, 'I experience my emotions intensely.', 'openness', 'emotionality', FORWARD),
+  item(14, 'I love to help others.', 'agreeableness', 'altruism', FORWARD),
+  item(15, 'I keep my promises.', 'conscientiousness', 'dutifulness', FORWARD),
+  item(16, 'I find it difficult to approach others.', 'neuroticism', 'self_consciousness', FORWARD),
+  item(17, 'I am always busy.', 'extraversion', 'activity_level', FORWARD),
+  item(18, 'I prefer variety to routine.', 'openness', 'adventurousness', FORWARD),
+  item(19, 'I love a good fight.', 'agreeableness', 'cooperation', REVERSED),
+  item(20, 'I work hard.', 'conscientiousness', 'achievement_striving', FORWARD),
+  item(21, 'I go on binges.', 'neuroticism', 'immoderation', FORWARD),
+  item(22, 'I love excitement.', 'extraversion', 'excitement_seeking', FORWARD),
+  item(23, 'I love to read challenging material.', 'openness', 'intellect', FORWARD),
+  item(24, 'I believe that I am better than others.', 'agreeableness', 'modesty', REVERSED),
+  item(25, 'I am always prepared.', 'conscientiousness', 'self_discipline', FORWARD),
+  item(26, 'I panic easily.', 'neuroticism', 'vulnerability', FORWARD),
+  item(27, 'I radiate joy.', 'extraversion', 'cheerfulness', FORWARD),
+  item(28, 'I tend to vote for liberal political candidates.', 'openness', 'liberalism', FORWARD),
+  item(29, 'I sympathize with the homeless.', 'agreeableness', 'sympathy', FORWARD),
+  item(30, 'I jump into things without thinking.', 'conscientiousness', 'cautiousness', REVERSED),
+  item(31, 'I fear for the worst.', 'neuroticism', 'anxiety', FORWARD),
+  item(32, 'I feel comfortable around people.', 'extraversion', 'friendliness', FORWARD),
+  item(33, 'I enjoy wild flights of fantasy.', 'openness', 'imagination', FORWARD),
+  item(34, 'I believe that others have good intentions.', 'agreeableness', 'trust', FORWARD),
+  item(35, 'I excel in what I do.', 'conscientiousness', 'self_efficacy', FORWARD),
+  item(36, 'I get irritated easily.', 'neuroticism', 'anger', FORWARD),
+  item(37, 'I talk to a lot of different people at parties.', 'extraversion', 'gregariousness', FORWARD),
+  item(38, 'I see beauty in things that others might not notice.', 'openness', 'artistic_interests', FORWARD),
+  item(39, 'I cheat to get ahead.', 'agreeableness', 'morality', REVERSED),
+  item(40, 'I often forget to put things back in their proper place.', 'conscientiousness', 'orderliness', REVERSED),
+  item(41, 'I dislike myself.', 'neuroticism', 'depression', FORWARD),
+  item(42, 'I try to lead others.', 'extraversion', 'assertiveness', FORWARD),
+  item(43, "I feel others' emotions.", 'openness', 'emotionality', FORWARD),
+  item(44, 'I am concerned about others.', 'agreeableness', 'altruism', FORWARD),
+  item(45, 'I tell the truth.', 'conscientiousness', 'dutifulness', FORWARD),
+  item(46, 'I am afraid to draw attention to myself.', 'neuroticism', 'self_consciousness', FORWARD),
+  item(47, 'I am always on the go.', 'extraversion', 'activity_level', FORWARD),
+  item(48, 'I prefer to stick with things that I know.', 'openness', 'adventurousness', REVERSED),
+  item(49, 'I yell at people.', 'agreeableness', 'cooperation', REVERSED),
+  item(50, "I do more than what's expected of me.", 'conscientiousness', 'achievement_striving', FORWARD),
+  item(51, 'I rarely overindulge.', 'neuroticism', 'immoderation', REVERSED),
+  item(52, 'I seek adventure.', 'extraversion', 'excitement_seeking', FORWARD),
+  item(53, 'I avoid philosophical discussions.', 'openness', 'intellect', REVERSED),
+  item(54, 'I think highly of myself.', 'agreeableness', 'modesty', REVERSED),
+  item(55, 'I carry out my plans.', 'conscientiousness', 'self_discipline', FORWARD),
+  item(56, 'I become overwhelmed by events.', 'neuroticism', 'vulnerability', FORWARD),
+  item(57, 'I have a lot of fun.', 'extraversion', 'cheerfulness', FORWARD),
+  item(58, 'I believe that there is no absolute right or wrong.', 'openness', 'liberalism', FORWARD),
+  item(59, 'I feel sympathy for those who are worse off than myself.', 'agreeableness', 'sympathy', FORWARD),
+  item(60, 'I make rash decisions.', 'conscientiousness', 'cautiousness', REVERSED),
+  item(61, 'I am afraid of many things.', 'neuroticism', 'anxiety', FORWARD),
+  item(62, 'I avoid contacts with others.', 'extraversion', 'friendliness', REVERSED),
+  item(63, 'I love to daydream.', 'openness', 'imagination', FORWARD),
+  item(64, 'I trust what people say.', 'agreeableness', 'trust', FORWARD),
+  item(65, 'I handle tasks smoothly.', 'conscientiousness', 'self_efficacy', FORWARD),
+  item(66, 'I lose my temper.', 'neuroticism', 'anger', FORWARD),
+  item(67, 'I prefer to be alone.', 'extraversion', 'gregariousness', REVERSED),
+  item(68, 'I do not like poetry.', 'openness', 'artistic_interests', REVERSED),
+  item(69, 'I take advantage of others.', 'agreeableness', 'morality', REVERSED),
+  item(70, 'I leave a mess in my room.', 'conscientiousness', 'orderliness', REVERSED),
+  item(71, 'I am often down in the dumps.', 'neuroticism', 'depression', FORWARD),
+  item(72, 'I take control of things.', 'extraversion', 'assertiveness', FORWARD),
+  item(73, 'I rarely notice my emotional reactions.', 'openness', 'emotionality', REVERSED),
+  item(74, 'I am indifferent to the feelings of others.', 'agreeableness', 'altruism', REVERSED),
+  item(75, 'I break rules.', 'conscientiousness', 'dutifulness', REVERSED),
+  item(76, 'I only feel comfortable with friends.', 'neuroticism', 'self_consciousness', FORWARD),
+  item(77, 'I do a lot in my spare time.', 'extraversion', 'activity_level', FORWARD),
+  item(78, 'I dislike changes.', 'openness', 'adventurousness', REVERSED),
+  item(79, 'I insult people.', 'agreeableness', 'cooperation', REVERSED),
+  item(80, 'I do just enough work to get by.', 'conscientiousness', 'achievement_striving', REVERSED),
+  item(81, 'I easily resist temptations.', 'neuroticism', 'immoderation', REVERSED),
+  item(82, 'I enjoy being reckless.', 'extraversion', 'excitement_seeking', FORWARD),
+  item(83, 'I have difficulty understanding abstract ideas.', 'openness', 'intellect', REVERSED),
+  item(84, 'I have a high opinion of myself.', 'agreeableness', 'modesty', REVERSED),
+  item(85, 'I waste my time.', 'conscientiousness', 'self_discipline', REVERSED),
+  item(86, "I feel that I'm unable to deal with things.", 'neuroticism', 'vulnerability', FORWARD),
+  item(87, 'I love life.', 'extraversion', 'cheerfulness', FORWARD),
+  item(88, 'I tend to vote for conservative political candidates.', 'openness', 'liberalism', REVERSED),
+  item(89, "I am not interested in other people's problems.", 'agreeableness', 'sympathy', REVERSED),
+  item(90, 'I rush into things.', 'conscientiousness', 'cautiousness', REVERSED),
+  item(91, 'I get stressed out easily.', 'neuroticism', 'anxiety', FORWARD),
+  item(92, 'I keep others at a distance.', 'extraversion', 'friendliness', REVERSED),
+  item(93, 'I like to get lost in thought.', 'openness', 'imagination', FORWARD),
+  item(94, 'I distrust people.', 'agreeableness', 'trust', REVERSED),
+  item(95, 'I know how to get things done.', 'conscientiousness', 'self_efficacy', FORWARD),
+  item(96, 'I am not easily annoyed.', 'neuroticism', 'anger', REVERSED),
+  item(97, 'I avoid crowds.', 'extraversion', 'gregariousness', REVERSED),
+  item(98, 'I do not enjoy going to art museums.', 'openness', 'artistic_interests', REVERSED),
+  item(99, "I obstruct others' plans.", 'agreeableness', 'morality', REVERSED),
+  item(100, 'I leave my belongings around.', 'conscientiousness', 'orderliness', REVERSED),
+  item(101, 'I feel comfortable with myself.', 'neuroticism', 'depression', REVERSED),
+  item(102, 'I wait for others to lead the way.', 'extraversion', 'assertiveness', REVERSED),
+  item(103, "I don't understand people who get emotional.", 'openness', 'emotionality', REVERSED),
+  item(104, 'I take no time for others.', 'agreeableness', 'altruism', REVERSED),
+  item(105, 'I break my promises.', 'conscientiousness', 'dutifulness', REVERSED),
+  item(106, 'I am not bothered by difficult social situations.', 'neuroticism', 'self_consciousness', REVERSED),
+  item(107, 'I like to take it easy.', 'extraversion', 'activity_level', REVERSED),
+  item(108, 'I am attached to conventional ways.', 'openness', 'adventurousness', REVERSED),
+  item(109, 'I get back at others.', 'agreeableness', 'cooperation', REVERSED),
+  item(110, 'I put little time and effort into my work.', 'conscientiousness', 'achievement_striving', REVERSED),
+  item(111, 'I am able to control my cravings.', 'neuroticism', 'immoderation', REVERSED),
+  item(112, 'I act wild and crazy.', 'extraversion', 'excitement_seeking', FORWARD),
+  item(113, 'I am not interested in theoretical discussions.', 'openness', 'intellect', REVERSED),
+  item(114, 'I boast about my virtues.', 'agreeableness', 'modesty', REVERSED),
+  item(115, 'I have difficulty starting tasks.', 'conscientiousness', 'self_discipline', REVERSED),
+  item(116, 'I remain calm under pressure.', 'neuroticism', 'vulnerability', REVERSED),
+  item(117, 'I look at the bright side of life.', 'extraversion', 'cheerfulness', FORWARD),
+  item(118, 'I believe that we should be tough on crime.', 'openness', 'liberalism', REVERSED),
+  item(119, 'I try not to think about the needy.', 'agreeableness', 'sympathy', REVERSED),
+  item(120, 'I act without thinking.', 'conscientiousness', 'cautiousness', REVERSED),
+];
 
-export const getQuestionsByFacet = (facet: string) =>
-  questions.filter((q) => q.facet === facet);
+const questionsById = new Map(questions.map((q) => [q.id, q]));
 
-export const getQuestionById = (id: number) =>
-  questions.find((q) => q.id === id);
-
-export default questions;
+/** Look up a question by its id (1-120). */
+export const getQuestionById = (id: number): Question | undefined =>
+  questionsById.get(id);

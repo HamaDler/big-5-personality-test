@@ -6,13 +6,13 @@
  * - Career environment suggestions
  * - Relationship insights
  * - Personal growth tips
- * - Famous figures with similar trait profiles
+ * - Well-known figures often described in similar terms
  *
  * All information is presented as tendencies, not absolutes.
  */
 
-import { BigFiveTrait, ScoreRange } from '../types';
-import { getScoreRange } from './scoring';
+import { BigFiveTrait, FacetScore, ScoreRange, TraitScore } from '../types';
+import { getProminence } from './format';
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -64,7 +64,6 @@ export interface TraitInsights {
 
 export interface PersonalizedInsight {
   trait: BigFiveTrait;
-  score: number;
   range: ScoreRange;
   interestingFacts: string[];
   careerEnvironments: string[];
@@ -84,15 +83,14 @@ export interface PersonalityBlend {
 }
 
 export interface ProfileSummary {
-  dominantTraits: BigFiveTrait[];
-  personalityPattern: string;
+  /** Best-fitting trait combinations, most pronounced first. */
   personalityBlends: PersonalityBlend[];
-  overallStrengths: string[];
-  areasForGrowth: string[];
-  idealEnvironments: string[];
+  /** Facets furthest from the middle, most pronounced first. */
+  standoutFacets: FacetScore[];
   communicationStyle: string;
   stressResponse: string;
   motivationDrivers: string[];
+  idealEnvironments: string[];
 }
 
 // ============================================================================
@@ -773,18 +771,13 @@ const traitInsightsData: TraitInsights[] = [
     famousFigures: {
       low: [
         {
-          name: 'Sylvia Plath',
-          reason: 'Channeled emotional intensity into powerful literature.',
+          name: 'Charles Darwin',
+          reason: 'Wrote openly about worry while doing patient, lasting work.',
         },
         {
-          name: 'Vincent van Gogh',
-          reason: 'Emotional turbulence fueled artistic genius.',
+          name: 'Abraham Lincoln',
+          reason: 'Led through crisis while living with deep melancholy.',
         },
-        {
-          name: 'Woody Allen',
-          reason: 'Built career exploring neurotic anxieties.',
-        },
-        { name: 'Kurt Cobain', reason: 'Raw emotional expression in music.' },
       ],
       high: [
         {
@@ -849,30 +842,22 @@ const traitInsightsData: TraitInsights[] = [
 // ============================================================================
 
 /**
- * Get personalized insights for a specific trait based on score
+ * Get the insights that fit a trait score's range.
  */
 export function getTraitInsights(
   trait: BigFiveTrait,
-  percentScore: number,
+  range: ScoreRange,
 ): PersonalizedInsight {
   const insights = traitInsightsData.find((t) => t.trait === trait)!;
-  const range = getScoreRange(percentScore);
 
   return {
     trait,
-    score: percentScore,
     range,
-    interestingFacts: insights.interestingFacts.slice(0, 3), // Return top 3 facts
+    interestingFacts: insights.interestingFacts.slice(0, 3),
     careerEnvironments: insights.careerEnvironments[range],
     relationshipInsight: insights.relationshipInsights[range],
     growthTips: insights.growthTips[range],
-    famousFigures:
-      range === 'moderate'
-        ? [
-            ...insights.famousFigures.low.slice(0, 1),
-            ...insights.famousFigures.high.slice(0, 1),
-          ]
-        : insights.famousFigures[range === 'low' ? 'low' : 'high'],
+    famousFigures: range === 'moderate' ? [] : insights.famousFigures[range],
     strengths: insights.strengths[range],
     challenges: insights.challenges[range],
   };
@@ -1107,198 +1092,518 @@ const personalityBlends: PersonalityBlend[] = [
       'Could undervalue emotional discussions',
     ],
   },
+  // Added so that every pair of pronounced traits has a blend
+  {
+    name: 'The Grounded Explorer',
+    traits: ['openness', 'high', 'neuroticism', 'high'],
+    description:
+      'You chase new ideas without losing your footing when they fail.',
+    strengths: [
+      'Takes creative risks calmly',
+      'Stays curious under pressure',
+      'Recovers quickly from dead ends',
+    ],
+    watchOuts: [
+      'May underrate how unsettling change is for others',
+      'Could move on before the risks are clear',
+    ],
+  },
+  {
+    name: 'The Sensitive Creative',
+    traits: ['openness', 'high', 'neuroticism', 'low'],
+    description:
+      'You feel things strongly and turn those feelings into ideas.',
+    strengths: [
+      'Rich inner life',
+      'Notices nuance others miss',
+      'Makes honest, personal work',
+    ],
+    watchOuts: [
+      'May take criticism of your work personally',
+      'Could get lost in overthinking',
+    ],
+  },
+  {
+    name: 'The Reflective Explorer',
+    traits: ['openness', 'high', 'extraversion', 'low'],
+    description:
+      'You explore widely, mostly in your own head and at your own pace.',
+    strengths: [
+      'Thinks deeply before speaking',
+      'Learns well alone',
+      'Forms original opinions',
+    ],
+    watchOuts: [
+      'May keep good ideas to yourself',
+      'Could miss feedback that would sharpen them',
+    ],
+  },
+  {
+    name: 'The Dependable Traditionalist',
+    traits: ['openness', 'low', 'conscientiousness', 'high'],
+    description:
+      'You trust what works and do it properly, every time.',
+    strengths: [
+      'Keeps standards high',
+      'Follows through',
+      'Protects what is worth keeping',
+    ],
+    watchOuts: [
+      'May dismiss a better method because it is new',
+      'Could find sudden change stressful',
+    ],
+  },
+  {
+    name: 'The Comfortable Realist',
+    traits: ['openness', 'low', 'conscientiousness', 'low'],
+    description:
+      'You like life simple, familiar and unhurried.',
+    strengths: [
+      'Content with what you have',
+      'Hard to rush',
+      'Down to earth',
+    ],
+    watchOuts: [
+      'May put off things that need doing',
+      'Could avoid useful change',
+    ],
+  },
+  {
+    name: 'The Sociable Traditionalist',
+    traits: ['openness', 'low', 'extraversion', 'high'],
+    description:
+      'You love good company, familiar places and shared customs.',
+    strengths: [
+      'Keeps groups together',
+      'Easy to talk to',
+      'Carries on traditions people enjoy',
+    ],
+    watchOuts: [
+      'May steer talk away from unfamiliar ideas',
+      'Could overlook quieter newcomers',
+    ],
+  },
+  {
+    name: 'The Private Traditionalist',
+    traits: ['openness', 'low', 'extraversion', 'low'],
+    description:
+      'You prefer a quiet, familiar life with people you already know.',
+    strengths: [
+      'Steady and self-contained',
+      'Loyal to a small circle',
+      'Focused on the practical',
+    ],
+    watchOuts: [
+      'May turn down invitations you would have enjoyed',
+      'Could get stuck in routine',
+    ],
+  },
+  {
+    name: 'The Loyal Neighbor',
+    traits: ['openness', 'low', 'agreeableness', 'high'],
+    description:
+      'You look after your own people in tried and tested ways.',
+    strengths: [
+      'Shows care through action',
+      "Respects others' customs",
+      'Reliable in a crisis',
+    ],
+    watchOuts: [
+      'May avoid raising awkward subjects',
+      'Could be wary of unfamiliar views',
+    ],
+  },
+  {
+    name: 'The Blunt Realist',
+    traits: ['openness', 'low', 'agreeableness', 'low'],
+    description:
+      'You deal in facts and say plainly what you think.',
+    strengths: [
+      'Cuts through wishful thinking',
+      'Hard to manipulate',
+      'Clear about where you stand',
+    ],
+    watchOuts: [
+      'May shut down ideas too early',
+      'Could come across as dismissive',
+    ],
+  },
+  {
+    name: 'The Steady Pragmatist',
+    traits: ['openness', 'low', 'neuroticism', 'high'],
+    description:
+      'You stay calm, keep to the facts and get on with it.',
+    strengths: [
+      'Unruffled by setbacks',
+      'Practical in a crisis',
+      'Consistent',
+    ],
+    watchOuts: [
+      'May not see why others are worried',
+      'Could stick with a plan too long',
+    ],
+  },
+  {
+    name: 'The Cautious Guardian',
+    traits: ['openness', 'low', 'neuroticism', 'low'],
+    description:
+      'You value safety and notice early when something is off.',
+    strengths: [
+      'Spots risks early',
+      'Protects people and routines',
+      'Prepares for problems',
+    ],
+    watchOuts: [
+      'May see change as a threat',
+      'Could worry more than the facts call for',
+    ],
+  },
+  {
+    name: 'The Exacting Driver',
+    traits: ['conscientiousness', 'high', 'agreeableness', 'low'],
+    description:
+      'You set a high bar and hold everyone to it, yourself included.',
+    strengths: [
+      'Gets difficult things done',
+      'Makes unpopular decisions',
+      'Demands quality',
+    ],
+    watchOuts: [
+      'May value the result over the people',
+      'Could be sparing with praise',
+    ],
+  },
+  {
+    name: 'The Easygoing Friend',
+    traits: ['conscientiousness', 'low', 'agreeableness', 'high'],
+    description:
+      'You are warm, forgiving and relaxed about plans.',
+    strengths: [
+      'Puts people before tasks',
+      'Quick to forgive',
+      'Easy to be around',
+    ],
+    watchOuts: [
+      'May promise help and then forget',
+      'Could let others set your schedule',
+    ],
+  },
+  {
+    name: 'The Free Agent',
+    traits: ['conscientiousness', 'low', 'agreeableness', 'low'],
+    description:
+      'You go your own way, unbothered by rules or expectations.',
+    strengths: [
+      'Independent-minded',
+      'Unafraid to say no',
+      'Improvises well',
+    ],
+    watchOuts: [
+      'May leave others to pick up the pieces',
+      'Could burn bridges you need later',
+    ],
+  },
+  {
+    name: 'The Diligent Worrier',
+    traits: ['conscientiousness', 'high', 'neuroticism', 'low'],
+    description:
+      'You care about getting it right, and it keeps you up at night.',
+    strengths: [
+      'Prepares thoroughly',
+      'Catches mistakes early',
+      'Takes responsibility',
+    ],
+    watchOuts: [
+      'May tip into perfectionism',
+      'Could find it hard to switch off',
+    ],
+  },
+  {
+    name: 'The Relaxed Free Spirit',
+    traits: ['conscientiousness', 'low', 'neuroticism', 'high'],
+    description:
+      'You take life as it comes and rarely lose sleep over it.',
+    strengths: [
+      'Hard to stress',
+      'Flexible when plans collapse',
+      'Lives in the present',
+    ],
+    watchOuts: [
+      'May miss deadlines without noticing',
+      'Could seem not to care',
+    ],
+  },
+  {
+    name: 'The Restless Improviser',
+    traits: ['conscientiousness', 'low', 'neuroticism', 'low'],
+    description:
+      'You feel strongly and act on the moment, more than on a plan.',
+    strengths: [
+      'Responds fast',
+      'Honest about how you feel',
+      'Energetic when inspired',
+    ],
+    watchOuts: [
+      'May decide on a bad day and regret it',
+      'Could let small tasks pile up into stress',
+    ],
+  },
+  {
+    name: 'The Easygoing Introvert',
+    traits: ['conscientiousness', 'low', 'extraversion', 'low'],
+    description:
+      'You like quiet, unscheduled time and work best without pressure.',
+    strengths: [
+      'Happy in your own company',
+      'Patient',
+      'Undemanding',
+    ],
+    watchOuts: [
+      'May let opportunities pass',
+      'Could drift without outside structure',
+    ],
+  },
+  {
+    name: 'The Bold Competitor',
+    traits: ['extraversion', 'high', 'agreeableness', 'low'],
+    description:
+      'You speak up, take charge and enjoy a contest.',
+    strengths: [
+      'Confident negotiator',
+      'Says what others avoid',
+      'Pushes things forward',
+    ],
+    watchOuts: [
+      'May talk over quieter people',
+      'Could win the argument and lose the ally',
+    ],
+  },
+  {
+    name: 'The Gentle Confidant',
+    traits: ['extraversion', 'low', 'agreeableness', 'high'],
+    description:
+      'You are a quiet, kind presence people bring their troubles to.',
+    strengths: [
+      'Listens well',
+      'Keeps confidences',
+      'Builds deep friendships',
+    ],
+    watchOuts: [
+      'May hide your own needs',
+      "Could be drained by others' problems",
+    ],
+  },
+  {
+    name: 'The Independent Skeptic',
+    traits: ['extraversion', 'low', 'agreeableness', 'low'],
+    description:
+      'You keep your distance, think for yourself and are slow to be impressed.',
+    strengths: [
+      'Judges on evidence',
+      'Works well alone',
+      'Resists social pressure',
+    ],
+    watchOuts: [
+      'May seem unapproachable',
+      'Could assume bad motives too quickly',
+    ],
+  },
+  {
+    name: 'The Expressive Heart',
+    traits: ['extraversion', 'high', 'neuroticism', 'low'],
+    description:
+      'You live out loud, highs and lows alike.',
+    strengths: [
+      'Emotionally open',
+      'Passionate',
+      'Quick to connect',
+    ],
+    watchOuts: [
+      'May swing with the mood of the room',
+      'Could lean heavily on others for reassurance',
+    ],
+  },
+  {
+    name: 'The Quiet Rock',
+    traits: ['extraversion', 'low', 'neuroticism', 'high'],
+    description:
+      'You are calm and self-contained, and it takes a lot to shake you.',
+    strengths: [
+      'Steady in a crisis',
+      'Comfortable with silence',
+      'Needs little validation',
+    ],
+    watchOuts: [
+      'May seem distant',
+      'Could forget to say when something matters',
+    ],
+  },
+  {
+    name: 'The Careful Observer',
+    traits: ['extraversion', 'low', 'neuroticism', 'low'],
+    description:
+      'You notice a lot and say little, often sensing trouble before others do.',
+    strengths: [
+      'Reads situations closely',
+      'Thinks before acting',
+      "Sensitive to others' discomfort",
+    ],
+    watchOuts: [
+      'May avoid situations you would handle well',
+      'Could dwell on things alone',
+    ],
+  },
+  {
+    name: 'The Fierce Advocate',
+    traits: ['agreeableness', 'low', 'neuroticism', 'low'],
+    description:
+      'You react strongly and say so, which makes you hard to ignore.',
+    strengths: [
+      'Stands up to unfairness',
+      'Honest about anger',
+      'Fights for what matters',
+    ],
+    watchOuts: [
+      'May escalate small conflicts',
+      'Could read criticism as attack',
+    ],
+  },
 ];
 
+const MAX_BLENDS = 3;
+const MAX_STANDOUT_FACETS = 5;
+
 /**
- * Detect personality blends based on trait scores
+ * Find the trait combinations that fit a profile, best fit first.
+ * A blend is only as pronounced as the weaker of its two traits.
  */
 export function detectPersonalityBlends(
-  traitScores: { trait: BigFiveTrait; percentScore: number }[],
+  traits: TraitScore[],
 ): PersonalityBlend[] {
-  const getRange = (score: number): ScoreRange => getScoreRange(score);
+  const byTrait = new Map(traits.map((t) => [t.trait, t]));
 
-  const scoreMap = new Map<
-    BigFiveTrait,
-    { score: number; range: ScoreRange }
-  >();
-  traitScores.forEach((ts) => {
-    scoreMap.set(ts.trait, {
-      score: ts.percentScore,
-      range: getRange(ts.percentScore),
-    });
-  });
-
-  const matchedBlends: PersonalityBlend[] = [];
-
-  for (const blend of personalityBlends) {
-    const [trait1, range1, trait2, range2] = blend.traits;
-    const score1 = scoreMap.get(trait1);
-    const score2 = scoreMap.get(trait2);
-
-    if (score1 && score2) {
-      // Check if both traits match the required ranges
-      const trait1Match = score1.range === range1;
-      const trait2Match = score2.range === range2;
-
-      if (trait1Match && trait2Match) {
-        matchedBlends.push(blend);
-      }
-    }
-  }
-
-  // Return top 3 most relevant blends
-  return matchedBlends.slice(0, 3);
+  return personalityBlends
+    .flatMap((blend) => {
+      const [traitA, rangeA, traitB, rangeB] = blend.traits;
+      const a = byTrait.get(traitA);
+      const b = byTrait.get(traitB);
+      if (a?.range !== rangeA || b?.range !== rangeB) return [];
+      const [pa, pb] = [getProminence(a), getProminence(b)];
+      return [{ blend, weaker: Math.min(pa, pb), total: pa + pb }];
+    })
+    .sort((x, y) => y.weaker - x.weaker || y.total - x.total)
+    .slice(0, MAX_BLENDS)
+    .map(({ blend }) => blend);
 }
 
 /**
- * Get all trait insights for a complete profile
+ * Find the facets that set a person apart: outside the middle range and
+ * furthest from the average, whichever trait they belong to.
  */
+export function getStandoutFacets(traits: TraitScore[]): FacetScore[] {
+  return traits
+    .flatMap((t) => t.facets)
+    .filter((f) => f.range !== 'moderate')
+    .sort((a, b) => getProminence(b) - getProminence(a))
+    .slice(0, MAX_STANDOUT_FACETS);
+}
+
+/** Get insights for every trait in a profile. */
 export function getAllTraitInsights(
-  traitScores: { trait: BigFiveTrait; percentScore: number }[],
+  traits: TraitScore[],
 ): PersonalizedInsight[] {
-  return traitScores.map((ts) => getTraitInsights(ts.trait, ts.percentScore));
+  return traits.map((t) => getTraitInsights(t.trait, t.range));
 }
 
+/** Communication style by extraversion, then agreeableness. */
+const COMMUNICATION_STYLES: Record<ScoreRange, Record<ScoreRange, string>> = {
+  high: {
+    high: 'Warm and engaging. You draw people in and make them feel valued.',
+    moderate: 'Open and lively. You start conversations easily and hold your own.',
+    low: 'Direct and assertive. You speak your mind and take charge.',
+  },
+  moderate: {
+    high: 'Friendly and tactful. You look for common ground first.',
+    moderate: 'Adaptable. You match your style to the people and the moment.',
+    low: 'Frank. You say what you think without needing the spotlight.',
+  },
+  low: {
+    high: 'Quiet and supportive. You listen closely and respond with care.',
+    moderate: 'Reserved. You prefer a few good conversations to many short ones.',
+    low: 'Reserved and analytical. You value substance over small talk.',
+  },
+};
+
+const STRESS_RESPONSES: Record<ScoreRange, string> = {
+  high: 'You tend to stay calm and recover quickly from setbacks.',
+  moderate: 'You feel pressure as most people do, and it usually passes.',
+  low: 'You tend to feel stress strongly, so recovery time and support matter.',
+};
+
+const STRESS_HABITS: Record<ScoreRange, string> = {
+  high: ' Making a plan probably helps you feel in control.',
+  moderate: '',
+  low: ' You are more likely to improvise your way out than to plan.',
+};
+
+const MOTIVATIONS: Record<BigFiveTrait, { low: string; high: string }> = {
+  openness: {
+    low: 'Familiar ground and proven methods',
+    high: 'Learning and new ideas',
+  },
+  conscientiousness: {
+    low: 'Freedom in how and when you work',
+    high: 'Achievement and finishing what you start',
+  },
+  extraversion: {
+    low: 'Quiet, focused time',
+    high: 'Company and recognition',
+  },
+  agreeableness: {
+    low: 'Independence and a fair contest',
+    high: 'Helping others and keeping harmony',
+  },
+  neuroticism: {
+    low: 'Security and reassurance',
+    high: 'Challenges that test your composure',
+  },
+};
+
 /**
- * Generate a comprehensive profile summary
+ * Sum up a whole profile.
  */
-export function generateProfileSummary(
-  traitScores: { trait: BigFiveTrait; percentScore: number }[],
-): ProfileSummary {
-  const sortedTraits = [...traitScores].sort(
-    (a, b) => b.percentScore - a.percentScore,
+export function generateProfileSummary(traits: TraitScore[]): ProfileSummary {
+  const rangeOf = (trait: BigFiveTrait) =>
+    traits.find((t) => t.trait === trait)!.range;
+  const byProminence = [...traits].sort(
+    (a, b) => getProminence(b) - getProminence(a),
   );
 
-  // Find dominant traits (highest scores)
-  const dominantTraits = sortedTraits
-    .filter((t) => t.percentScore >= 60)
-    .slice(0, 2)
-    .map((t) => t.trait);
-
-  // Generate personality pattern description
-  const patterns: Record<string, string> = {
-    'openness-conscientiousness':
-      'Creative Achiever - You combine imagination with discipline',
-    'openness-extraversion':
-      'Social Innovator - You bring creative energy to social situations',
-    'conscientiousness-extraversion':
-      'Driven Leader - You combine organization with social influence',
-    'conscientiousness-agreeableness':
-      "Reliable Supporter - You're dependable and caring",
-    'extraversion-agreeableness':
-      'Social Connector - You bring people together with warmth',
-    'openness-agreeableness':
-      'Empathetic Explorer - You combine curiosity with compassion',
-  };
-
-  const patternKey =
-    dominantTraits.length >= 2
-      ? `${dominantTraits[0]}-${dominantTraits[1]}`
-      : dominantTraits[0] || 'balanced';
-
-  // Compile overall strengths and growth areas
-  const insights = getAllTraitInsights(traitScores);
-  const overallStrengths = insights.flatMap((i) => i.strengths.slice(0, 2));
-  const areasForGrowth = insights.flatMap((i) => i.challenges.slice(0, 1));
-
-  // Communication style based on extraversion and agreeableness
-  const extraversion =
-    traitScores.find((t) => t.trait === 'extraversion')?.percentScore || 50;
-  const agreeableness =
-    traitScores.find((t) => t.trait === 'agreeableness')?.percentScore || 50;
-
-  let communicationStyle = '';
-  if (extraversion >= 60 && agreeableness >= 60) {
-    communicationStyle =
-      'Warm and engaging - You naturally draw people in and make them feel valued.';
-  } else if (extraversion >= 60 && agreeableness < 40) {
-    communicationStyle =
-      'Direct and assertive - You speak your mind and take charge in conversations.';
-  } else if (extraversion < 40 && agreeableness >= 60) {
-    communicationStyle =
-      'Supportive and thoughtful - You listen carefully and offer gentle, considered responses.';
-  } else if (extraversion < 40 && agreeableness < 40) {
-    communicationStyle =
-      'Reserved and analytical - You prefer focused discussions and value substance over small talk.';
-  } else {
-    communicationStyle =
-      'Adaptable - You adjust your communication style to fit different situations and people.';
-  }
-
-  // Stress response based on neuroticism and conscientiousness
-  const neuroticism =
-    traitScores.find((t) => t.trait === 'neuroticism')?.percentScore || 50;
-  const conscientiousness =
-    traitScores.find((t) => t.trait === 'conscientiousness')?.percentScore ||
-    50;
-
-  let stressResponse = '';
-  if (neuroticism >= 60) {
-    stressResponse =
-      'Under stress, you tend to remain calm and focused. You recover quickly from setbacks.';
-  } else if (neuroticism < 40) {
-    stressResponse =
-      'Under stress, you may feel emotions intensely. Building coping strategies and support systems is important.';
-  } else {
-    stressResponse =
-      'Under stress, you experience normal fluctuations. You benefit from maintaining healthy routines.';
-  }
-
-  // Motivation drivers based on profile
-  const motivationDrivers: string[] = [];
-  const openness =
-    traitScores.find((t) => t.trait === 'openness')?.percentScore || 50;
-
-  if (openness >= 60)
-    motivationDrivers.push('Learning and intellectual growth');
-  if (conscientiousness >= 60)
-    motivationDrivers.push('Achievement and goal completion');
-  if (extraversion >= 60)
-    motivationDrivers.push('Social connection and recognition');
-  if (agreeableness >= 60)
-    motivationDrivers.push('Helping others and creating harmony');
-  if (neuroticism >= 60) motivationDrivers.push('Security and stability');
-
-  if (motivationDrivers.length === 0) {
-    motivationDrivers.push('Balance and flexibility in various areas');
-  }
-
-  // Ideal environments
-  const idealEnvironments = insights.flatMap((i) =>
-    i.careerEnvironments.slice(0, 1),
-  );
-
-  // Detect personality blends
-  const personalityBlendsFound = detectPersonalityBlends(traitScores);
+  const motivationDrivers = byProminence
+    .flatMap((t) =>
+      t.range === 'moderate' ? [] : [MOTIVATIONS[t.trait][t.range]],
+    )
+    .slice(0, 3);
 
   return {
-    dominantTraits,
-    personalityPattern:
-      patterns[patternKey] ||
-      'Balanced Profile - You show flexibility across different traits',
-    personalityBlends: personalityBlendsFound,
-    overallStrengths: [...new Set(overallStrengths)].slice(0, 6),
-    areasForGrowth: [...new Set(areasForGrowth)].slice(0, 4),
-    idealEnvironments: [...new Set(idealEnvironments)].slice(0, 5),
-    communicationStyle,
-    stressResponse,
-    motivationDrivers,
+    personalityBlends: detectPersonalityBlends(traits),
+    standoutFacets: getStandoutFacets(traits),
+    communicationStyle:
+      COMMUNICATION_STYLES[rangeOf('extraversion')][rangeOf('agreeableness')],
+    stressResponse:
+      STRESS_RESPONSES[rangeOf('neuroticism')] +
+      STRESS_HABITS[rangeOf('conscientiousness')],
+    motivationDrivers:
+      motivationDrivers.length > 0
+        ? motivationDrivers
+        : ['Balance and variety, with no single driver'],
+    // The two most pronounced traits say the most about where someone fits.
+    idealEnvironments: byProminence
+      .slice(0, 2)
+      .flatMap((t) =>
+        getTraitInsights(t.trait, t.range).careerEnvironments.slice(0, 2),
+      ),
   };
 }
 
-/**
- * Get a random interesting fact for a trait
- */
-export function getRandomFact(trait: BigFiveTrait): string {
-  const insights = traitInsightsData.find((t) => t.trait === trait)!;
-  const facts = insights.interestingFacts;
-  return facts[Math.floor(Math.random() * facts.length)];
-}
-
-/**
- * Get all interesting facts for a trait
- */
-export function getAllFacts(trait: BigFiveTrait): string[] {
-  const insights = traitInsightsData.find((t) => t.trait === trait)!;
-  return insights.interestingFacts;
-}
+export { personalityBlends };
