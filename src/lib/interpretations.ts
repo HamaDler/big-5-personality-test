@@ -17,11 +17,11 @@ import {
   ScoreRange,
   TraitInterpretation,
   FacetInterpretation,
+  FacetScore,
   TraitScore,
   TRAIT_LABELS,
   FACET_LABELS,
 } from '../types';
-import { getScoreRange } from './scoring';
 
 // ============================================================================
 // DETAILED TRAIT INTERPRETATIONS (Comprehensive Descriptions)
@@ -603,134 +603,142 @@ export const facetInterpretations: FacetInterpretation[] = [
 // INTERPRETATION FUNCTIONS
 // ============================================================================
 
-/**
- * Get the interpretation for a trait based on its percent score.
- */
-export function getTraitInterpretation(
-  trait: BigFiveTrait,
-  percentScore: number,
-): string {
-  const range = getScoreRange(percentScore);
-  const interpretation = traitInterpretations.find((t) => t.trait === trait);
-  return interpretation?.interpretations[range] || '';
-}
-
-/**
- * Get the interpretation for a facet based on its percent score.
- */
-export function getFacetInterpretation(
-  facet: Facet,
-  percentScore: number,
-): string {
-  const range = getScoreRange(percentScore);
-  const interpretation = facetInterpretations.find((f) => f.facet === facet);
-  return interpretation?.interpretations[range] || '';
-}
-
-/**
- * Generate a complete interpretation report for all traits and facets.
- */
 export interface InterpretationReport {
   trait: BigFiveTrait;
   traitLabel: string;
-  score: number;
-  range: ScoreRange;
+  score: TraitScore;
+  summary: string;
   traitInterpretation: string;
   facets: {
     facet: Facet;
     facetLabel: string;
-    score: number;
-    range: ScoreRange;
+    score: FacetScore;
     interpretation: string;
   }[];
 }
 
+/** One-line summaries, by trait and range. */
+const TRAIT_SUMMARIES: Record<BigFiveTrait, Record<ScoreRange, string>> = {
+  openness: {
+    low: 'Practical and conventional',
+    moderate: 'Balances tradition with new ideas',
+    high: 'Curious and imaginative',
+  },
+  conscientiousness: {
+    low: 'Flexible and spontaneous',
+    moderate: 'Balances organization with adaptability',
+    high: 'Organized and goal-driven',
+  },
+  extraversion: {
+    low: 'Reflective, prefers quieter settings',
+    moderate: 'Balances company with solitude',
+    high: 'Outgoing and energetic',
+  },
+  agreeableness: {
+    low: 'Direct and skeptical',
+    moderate: 'Balances cooperation with self-interest',
+    high: 'Cooperative and empathetic',
+  },
+  neuroticism: {
+    low: 'Feels stress and emotion strongly',
+    moderate: 'Feels ups and downs as most people do',
+    high: 'Calm and steady',
+  },
+};
+
+/** Get the one-line summary for a trait score. */
+export function getTraitSummary(
+  trait: BigFiveTrait,
+  range: ScoreRange,
+): string {
+  return TRAIT_SUMMARIES[trait][range];
+}
+
+/** Get the paragraph describing a trait score. */
+export function getTraitInterpretation(
+  trait: BigFiveTrait,
+  range: ScoreRange,
+): string {
+  return traitInterpretations.find((t) => t.trait === trait)!.interpretations[
+    range
+  ];
+}
+
+/** Get the paragraph describing a facet score. */
+export function getFacetInterpretation(
+  facet: Facet,
+  range: ScoreRange,
+): string {
+  return facetInterpretations.find((f) => f.facet === facet)!.interpretations[
+    range
+  ];
+}
+
+/** Pair every trait and facet score with its interpretation. */
 export function generateInterpretationReport(
   traitScores: TraitScore[],
 ): InterpretationReport[] {
-  return traitScores.map((ts) => ({
-    trait: ts.trait,
-    traitLabel: TRAIT_LABELS[ts.trait],
-    score: ts.percentScore,
-    range: getScoreRange(ts.percentScore),
-    traitInterpretation: getTraitInterpretation(ts.trait, ts.percentScore),
-    facets: ts.facets.map((fs) => ({
-      facet: fs.facet,
-      facetLabel: FACET_LABELS[fs.facet],
-      score: fs.percentScore,
-      range: getScoreRange(fs.percentScore),
-      interpretation: getFacetInterpretation(fs.facet, fs.percentScore),
+  return traitScores.map((score) => ({
+    trait: score.trait,
+    traitLabel: TRAIT_LABELS[score.trait],
+    score,
+    summary: getTraitSummary(score.trait, score.range),
+    traitInterpretation: getTraitInterpretation(score.trait, score.range),
+    facets: score.facets.map((facetScore) => ({
+      facet: facetScore.facet,
+      facetLabel: FACET_LABELS[facetScore.facet],
+      score: facetScore,
+      interpretation: getFacetInterpretation(
+        facetScore.facet,
+        facetScore.range,
+      ),
     })),
   }));
 }
 
-/**
- * Get a summary description based on score range.
- */
-export function getScoreRangeLabel(range: ScoreRange): string {
-  switch (range) {
-    case 'low':
-      return 'Lower Range';
-    case 'moderate':
-      return 'Moderate Range';
-    case 'high':
-      return 'Higher Range';
-  }
+export interface DescriptionSection {
+  heading: string;
+  paragraphs: string[];
 }
 
 /**
- * Get color class for a trait (for UI styling).
+ * Split a trait's long description into the part that fits the person's score
+ * and the rest. Someone in the middle range fits neither extreme.
  */
-export function getTraitColorClass(trait: BigFiveTrait): string {
-  switch (trait) {
-    case 'openness':
-      return 'openness';
-    case 'conscientiousness':
-      return 'conscientiousness';
-    case 'extraversion':
-      return 'extraversion';
-    case 'agreeableness':
-      return 'agreeableness';
-    case 'neuroticism':
-      return 'neuroticism';
-  }
-}
-
-/**
- * Get a brief one-line summary for a trait score.
- */
-export function getTraitSummary(
+export function getDetailedDescription(
   trait: BigFiveTrait,
-  percentScore: number,
-): string {
-  const range = getScoreRange(percentScore);
-  const summaries: Record<BigFiveTrait, Record<ScoreRange, string>> = {
-    openness: {
-      low: 'Tends toward practical, conventional approaches',
-      moderate: 'Balances tradition with openness to new ideas',
-      high: 'Tends toward creativity and intellectual exploration',
-    },
-    conscientiousness: {
-      low: 'Tends toward flexibility and spontaneity',
-      moderate: 'Balances organization with adaptability',
-      high: 'Tends toward organization and goal achievement',
-    },
-    extraversion: {
-      low: 'Tends toward reflection and quieter settings',
-      moderate: 'Balances social engagement with solitude',
-      high: 'Tends toward social engagement and energy',
-    },
-    agreeableness: {
-      low: 'Tends toward directness and skepticism',
-      moderate: 'Balances cooperation with self-advocacy',
-      high: 'Tends toward cooperation and empathy',
-    },
-    neuroticism: {
-      low: 'May experience more emotional sensitivity',
-      moderate: 'Shows balanced emotional responsiveness',
-      high: 'Tends toward emotional stability and calm',
-    },
-  };
+  range: ScoreRange,
+): {
+  intro: string[];
+  forYou: DescriptionSection[];
+  more: DescriptionSection[];
+} {
+  const intro: string[] = [];
+  const sections: DescriptionSection[] = [];
+  const blocks = detailedTraitInterpretations[trait].fullDescription
+    .split('\n\n')
+    .map((block) => block.trim());
 
-  return summaries[trait][range];
+  for (const block of blocks) {
+    if (block.startsWith('**')) {
+      sections.push({ heading: block.replace(/\*\*/g, ''), paragraphs: [] });
+    } else if (sections.length === 0) {
+      intro.push(block);
+    } else {
+      sections[sections.length - 1].paragraphs.push(block);
+    }
+  }
+
+  // The neuroticism text describes neuroticism itself, the reverse of the
+  // Emotional Stability score people see.
+  const level = trait === 'neuroticism' ? { low: 'High', high: 'Low' } : { low: 'Low', high: 'High' };
+  const fits = (s: DescriptionSection) =>
+    range !== 'moderate' &&
+    s.heading.startsWith(`Understanding ${level[range]} `);
+
+  return {
+    intro,
+    forYou: sections.filter(fits),
+    more: sections.filter((s) => !fits(s)),
+  };
 }

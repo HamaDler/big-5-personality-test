@@ -1,342 +1,217 @@
 /**
- * Test Context Provider
+ * Test state
  *
- * Manages the global state for the personality test, including:
- * - Current session
- * - Question responses
- * - Test results
- * - Navigation state
+ * Holds the session in progress and the latest results, and keeps both in
+ * localStorage so that nothing is lost on a refresh.
  */
 
 import {
   createContext,
-  useContext,
-  useReducer,
-  useEffect,
   ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
 } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import {
-  TestSession,
+  LikertValue,
+  NormGroup,
   QuestionResponse,
   TestResults,
-  LikertValue,
+  TestSession,
 } from '../types';
-import { questions } from '../data/questions';
+import { questions, QUESTIONNAIRE_VERSION } from '../data/questions';
 import { calculateAllScores, validateResponses } from '../lib/scoring';
 import {
-  saveSession,
-  loadSession,
+  clearAllData,
   clearSession,
-  saveResults,
   loadResults,
+  loadSession,
+  saveResults,
+  saveSession,
 } from '../lib/storage';
-
-// ============================================================================
-// State Types
-// ============================================================================
 
 interface TestState {
   session: TestSession | null;
   results: TestResults | null;
-  isLoading: boolean;
-  error: string | null;
 }
 
 type TestAction =
-  | { type: 'START_TEST' }
+  | { type: 'START_TEST'; normGroup: NormGroup }
   | { type: 'RESUME_TEST'; session: TestSession }
+  | { type: 'DISCARD_TEST' }
   | { type: 'ANSWER_QUESTION'; questionId: number; value: LikertValue }
   | { type: 'GO_TO_QUESTION'; index: number }
   | { type: 'COMPLETE_TEST'; results: TestResults }
-  | { type: 'LOAD_RESULTS'; results: TestResults }
-  | { type: 'RESET_TEST' }
-  | { type: 'SET_ERROR'; error: string }
-  | { type: 'CLEAR_ERROR' };
+  | { type: 'RESET_TEST' };
 
-// ============================================================================
-// Initial State
-// ============================================================================
-
-const initialState: TestState = {
-  session: null,
-  results: null,
-  isLoading: false,
-  error: null,
-};
-
-// ============================================================================
-// Reducer
-// ============================================================================
+/** Restore whatever was saved, so a refresh changes nothing. */
+function loadInitialState(): TestState {
+  return { session: loadSession(), results: loadResults() };
+}
 
 function testReducer(state: TestState, action: TestAction): TestState {
   switch (action.type) {
-    case 'START_TEST': {
-      const newSession: TestSession = {
-        id: uuidv4(),
-        startedAt: Date.now(),
-        currentQuestionIndex: 0,
-        responses: [],
-      };
+    case 'START_TEST':
       return {
         ...state,
-        session: newSession,
-        results: null,
-        error: null,
+        session: {
+          id: uuidv4(),
+          version: QUESTIONNAIRE_VERSION,
+          startedAt: Date.now(),
+          currentQuestionIndex: 0,
+          normGroup: action.normGroup,
+          responses: [],
+        },
       };
-    }
 
     case 'RESUME_TEST':
-      return {
-        ...state,
-        session: action.session,
-        error: null,
-      };
+      return { ...state, session: action.session };
+
+    case 'DISCARD_TEST':
+      return { ...state, session: null };
 
     case 'ANSWER_QUESTION': {
       if (!state.session) return state;
-
-      const existingIndex = state.session.responses.findIndex(
-        (r) => r.questionId === action.questionId,
-      );
-
-      const newResponse: QuestionResponse = {
+      const response: QuestionResponse = {
         questionId: action.questionId,
         value: action.value,
         timestamp: Date.now(),
       };
-
-      const newResponses = [...state.session.responses];
-      if (existingIndex >= 0) {
-        newResponses[existingIndex] = newResponse;
-      } else {
-        newResponses.push(newResponse);
-      }
-
-      // Auto-advance to next question if not on last question
-      const nextIndex =
-        state.session.currentQuestionIndex < questions.length - 1
-          ? state.session.currentQuestionIndex + 1
-          : state.session.currentQuestionIndex;
-
       return {
         ...state,
         session: {
           ...state.session,
-          responses: newResponses,
-          currentQuestionIndex: nextIndex,
+          responses: [
+            ...state.session.responses.filter(
+              (r) => r.questionId !== action.questionId,
+            ),
+            response,
+          ],
         },
       };
     }
 
-    case 'GO_TO_QUESTION': {
+    case 'GO_TO_QUESTION':
       if (!state.session) return state;
       return {
         ...state,
         session: {
           ...state.session,
+          // One past the last question is the "all done" screen.
           currentQuestionIndex: Math.max(
             0,
-            Math.min(action.index, questions.length - 1),
+            Math.min(action.index, questions.length),
           ),
         },
       };
-    }
 
     case 'COMPLETE_TEST':
-      return {
-        ...state,
-        session: state.session
-          ? {
-              ...state.session,
-              completedAt: Date.now(),
-            }
-          : null,
-        results: action.results,
-      };
-
-    case 'LOAD_RESULTS':
-      return {
-        ...state,
-        results: action.results,
-      };
+      return { session: null, results: action.results };
 
     case 'RESET_TEST':
-      return {
-        ...initialState,
-      };
-
-    case 'SET_ERROR':
-      return {
-        ...state,
-        error: action.error,
-      };
-
-    case 'CLEAR_ERROR':
-      return {
-        ...state,
-        error: null,
-      };
-
-    default:
-      return state;
+      return { session: null, results: null };
   }
 }
 
-// ============================================================================
-// Context
-// ============================================================================
-
 interface TestContextValue {
   state: TestState;
-  startTest: () => void;
-  resumeTest: () => void;
+  /** Start an empty session, compared with the given group. */
+  startTest: (normGroup: NormGroup) => void;
+  /** Drop the session in progress. */
+  discardTest: () => void;
   answerQuestion: (questionId: number, value: LikertValue) => void;
   goToQuestion: (index: number) => void;
-  submitTest: () => void;
-  resetTest: () => void;
-  getCurrentQuestion: () => (typeof questions)[0] | null;
-  getProgress: () => { answered: number; total: number; percent: number };
-  getResponseForQuestion: (questionId: number) => LikertValue | null;
-  canSubmit: () => boolean;
-  hasExistingSession: () => boolean;
-  hasExistingResults: () => boolean;
+  /** Replace the session in progress. */
+  loadTest: (session: TestSession) => void;
+  /** Score a complete session. Returns false if questions are missing. */
+  submitTest: (session: TestSession) => boolean;
+  /** Forget everything, including what is stored in the browser. */
+  deleteAllData: () => void;
 }
 
 const TestContext = createContext<TestContextValue | null>(null);
 
-// ============================================================================
-// Provider Component
-// ============================================================================
+export function TestProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(testReducer, null, loadInitialState);
 
-interface TestProviderProps {
-  children: ReactNode;
-}
-
-export function TestProvider({ children }: TestProviderProps) {
-  const [state, dispatch] = useReducer(testReducer, initialState);
-
-  // Persist session on changes
   useEffect(() => {
-    if (state.session && !state.session.completedAt) {
-      saveSession(state.session);
-    }
+    if (state.session) saveSession(state.session);
   }, [state.session]);
 
-  // Persist results on completion
-  useEffect(() => {
-    if (state.results) {
-      saveResults(state.results);
-    }
-  }, [state.results]);
+  const startTest = useCallback(
+    (normGroup: NormGroup) => dispatch({ type: 'START_TEST', normGroup }),
+    [],
+  );
 
-  const startTest = () => {
+  const discardTest = useCallback(() => {
     clearSession();
-    dispatch({ type: 'START_TEST' });
-  };
+    dispatch({ type: 'DISCARD_TEST' });
+  }, []);
 
-  const resumeTest = () => {
-    const savedSession = loadSession();
-    if (savedSession) {
-      dispatch({ type: 'RESUME_TEST', session: savedSession });
-    } else {
-      dispatch({ type: 'START_TEST' });
-    }
-  };
+  const answerQuestion = useCallback(
+    (questionId: number, value: LikertValue) =>
+      dispatch({ type: 'ANSWER_QUESTION', questionId, value }),
+    [],
+  );
 
-  const answerQuestion = (questionId: number, value: LikertValue) => {
-    dispatch({ type: 'ANSWER_QUESTION', questionId, value });
-  };
+  const goToQuestion = useCallback(
+    (index: number) => dispatch({ type: 'GO_TO_QUESTION', index }),
+    [],
+  );
 
-  const goToQuestion = (index: number) => {
-    dispatch({ type: 'GO_TO_QUESTION', index });
-  };
+  const loadTest = useCallback(
+    (session: TestSession) => dispatch({ type: 'RESUME_TEST', session }),
+    [],
+  );
 
-  const submitTest = () => {
-    if (!state.session) return;
-
-    const validation = validateResponses(state.session.responses);
-    if (!validation.isValid) {
-      dispatch({ type: 'SET_ERROR', error: validation.message });
-      return;
-    }
-
+  const submitTest = useCallback((session: TestSession) => {
+    if (!validateResponses(session.responses).isValid) return false;
     const results = calculateAllScores(
-      state.session.responses,
-      state.session.id,
+      session.responses,
+      session.id,
+      session.normGroup,
     );
+    saveResults(results);
     clearSession();
     dispatch({ type: 'COMPLETE_TEST', results });
-  };
+    return true;
+  }, []);
 
-  const resetTest = () => {
-    clearSession();
+  const deleteAllData = useCallback(() => {
+    clearAllData();
     dispatch({ type: 'RESET_TEST' });
-  };
+  }, []);
 
-  const getCurrentQuestion = () => {
-    if (!state.session) return null;
-    return questions[state.session.currentQuestionIndex] || null;
-  };
-
-  const getProgress = () => {
-    if (!state.session) {
-      return { answered: 0, total: questions.length, percent: 0 };
-    }
-    const answered = state.session.responses.length;
-    return {
-      answered,
-      total: questions.length,
-      percent: Math.round((answered / questions.length) * 100),
-    };
-  };
-
-  const getResponseForQuestion = (questionId: number): LikertValue | null => {
-    if (!state.session) return null;
-    const response = state.session.responses.find(
-      (r) => r.questionId === questionId,
-    );
-    return response ? response.value : null;
-  };
-
-  const canSubmit = () => {
-    if (!state.session) return false;
-    return state.session.responses.length === questions.length;
-  };
-
-  const hasExistingSession = () => {
-    const saved = loadSession();
-    return saved !== null && saved.responses.length > 0;
-  };
-
-  const hasExistingResults = () => {
-    const saved = loadResults();
-    return saved !== null;
-  };
-
-  const value: TestContextValue = {
-    state,
-    startTest,
-    resumeTest,
-    answerQuestion,
-    goToQuestion,
-    submitTest,
-    resetTest,
-    getCurrentQuestion,
-    getProgress,
-    getResponseForQuestion,
-    canSubmit,
-    hasExistingSession,
-    hasExistingResults,
-  };
+  const value = useMemo(
+    () => ({
+      state,
+      startTest,
+      discardTest,
+      answerQuestion,
+      goToQuestion,
+      loadTest,
+      submitTest,
+      deleteAllData,
+    }),
+    [
+      state,
+      startTest,
+      discardTest,
+      answerQuestion,
+      goToQuestion,
+      loadTest,
+      submitTest,
+      deleteAllData,
+    ],
+  );
 
   return <TestContext.Provider value={value}>{children}</TestContext.Provider>;
 }
 
-// ============================================================================
-// Hook
-// ============================================================================
-
+// eslint-disable-next-line react-refresh/only-export-components
 export function useTest() {
   const context = useContext(TestContext);
   if (!context) {
@@ -344,5 +219,3 @@ export function useTest() {
   }
   return context;
 }
-
-export { loadResults };

@@ -1,336 +1,215 @@
-import {
-  Shield,
-  BookOpen,
-  Scale,
-  ExternalLink,
-  CheckCircle,
-  Leaf,
-  Info,
-} from 'lucide-react';
+import { useState } from 'react';
+import Dialog from '../components/Dialog';
+import { useTest } from '../context/TestContext';
+import { NORM_SAMPLE_SIZE } from '../lib/norms';
+import { TRAIT_STYLES } from '../lib/traitStyles';
+import { BIG_FIVE_TRAITS, BigFiveTrait, TRAIT_LABELS } from '../types';
+
+const SAMPLE_SIZE = NORM_SAMPLE_SIZE.toLocaleString('en-US');
+
+const TRAIT_DESCRIPTIONS: Record<BigFiveTrait, string> = {
+  openness:
+    'Imagination, curiosity and a taste for variety. People who score high tend to seek out new ideas; people who score low tend to prefer what is familiar and proven.',
+  conscientiousness:
+    'Organization, reliability and self-discipline. People who score high tend to plan and persist; people who score low tend to be flexible and spontaneous.',
+  extraversion:
+    'Sociability, assertiveness and energy. People who score high tend to seek company and excitement; people who score low tend to prefer quieter settings.',
+  agreeableness:
+    'Trust, kindness and cooperation. People who score high tend to put harmony first; people who score low tend to be direct and competitive.',
+  neuroticism:
+    'Calm and resilience under stress. People who score high tend to stay even-tempered; people who score low tend to feel emotions more strongly. Researchers usually report the reverse and call it neuroticism.',
+};
+
+const REFERENCES = [
+  {
+    title: 'Johnson, J. A. (2014)',
+    text: 'Measuring thirty facets of the Five Factor Model with a 120-item public domain inventory: Development of the IPIP-NEO-120. Journal of Research in Personality, 51, 78-89.',
+    url: 'https://doi.org/10.1016/j.jrp.2014.05.003',
+    link: 'Read the paper',
+  },
+  {
+    title: "Johnson's IPIP-NEO data repository",
+    text: 'The public answers our comparison groups are computed from.',
+    url: 'https://osf.io/tbmh5/',
+    link: 'Open the repository',
+  },
+  {
+    title: 'International Personality Item Pool',
+    text: 'The public domain source of the questions and their scoring key.',
+    url: 'https://ipip.ori.org/30FacetNEO-PI-RItems.htm',
+    link: 'See the questions',
+  },
+  {
+    title: 'Costa, P. T., & McCrae, R. R. (1992)',
+    text: 'Revised NEO Personality Inventory (NEO-PI-R) professional manual. The commercial test whose 30 facets the IPIP-NEO mirrors.',
+  },
+];
 
 export default function AboutPage() {
+  const { deleteAllData } = useTest();
+  const [confirming, setConfirming] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+
   return (
-    <div className="animate-fadeIn">
-      {/* Header */}
-      <section className="bg-white/80 backdrop-blur-md border-b border-sage-100 py-12">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-sage-100 rounded-full text-sage-700 text-sm font-medium mb-4">
-            <Info className="w-4 h-4" />
-            <span>Learn more</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-semibold text-warm-800 mb-4">
-            About This Assessment
-          </h1>
-          <p className="text-lg text-warm-500 max-w-2xl mx-auto">
-            Learn about the science behind the Big Five personality model and
-            how to interpret your results responsibly.
+    <div className="animate-rise">
+      <header className="container-content pb-14 pt-10 sm:pt-16">
+        <h1 className="max-w-4xl text-display-md lg:text-display-lg">
+          How the test works
+        </h1>
+        <p className="mt-6 max-w-reading text-lead">
+          This is the IPIP-NEO-120, a public domain questionnaire that
+          psychologists use to measure the Big Five personality traits and the
+          30 narrower facets behind them.
+        </p>
+      </header>
+
+      <section className="container-content">
+        <h2 className="text-heading-lg">The five traits</h2>
+        <dl className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {BIG_FIVE_TRAITS.map((trait) => (
+            <div
+              key={trait}
+              className={`rounded-md p-7 ${TRAIT_STYLES[trait].soft}`}
+            >
+              <dt className="flex items-center gap-3 font-display text-heading-md">
+                <span
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 flex-shrink-0 rounded-full ${TRAIT_STYLES[trait].bg}`}
+                />
+                {TRAIT_LABELS[trait]}
+              </dt>
+              <dd className="mt-3">{TRAIT_DESCRIPTIONS[trait]}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <section className="container-content grid gap-x-16 gap-y-12 pt-20 lg:grid-cols-2">
+        <div>
+          <h2 className="text-heading-lg">How you are scored</h2>
+          <ol className="mt-6 list-decimal space-y-4 pl-5 marker:font-bold">
+            <li>
+              Each facet has 4 questions and each trait has 24. Questions worded
+              the opposite way are flipped before adding up.
+            </li>
+            <li>
+              Your totals are compared with {SAMPLE_SIZE} people who took the
+              same questions online. That gives a percentile: at the 70th, you
+              scored higher than 70 in 100 people.
+            </li>
+            <li>
+              The lowest 30% counts as lower, the middle 40% as middle and the
+              highest 30% as higher.
+            </li>
+            <li>
+              Each score has a likely range. Four times out of five, your true
+              score should fall inside it.
+            </li>
+          </ol>
+        </div>
+        <div>
+          <h2 className="text-heading-lg">What it cannot tell you</h2>
+          <ul className="mt-6 list-disc space-y-4 pl-5">
+            <li>
+              It is not a diagnosis, and it should not be used for hiring,
+              medical or legal decisions.
+            </li>
+            <li>
+              The comparison group chose to take a personality test online. Most
+              live in the United States (72%) and half are 21 or younger, so
+              they do not stand for everyone.
+            </li>
+            <li>
+              Results rest on how you see yourself today. Mood, culture and
+              wishful thinking all play a part.
+            </li>
+            <li>
+              Traits are tendencies. People act differently across situations,
+              and personality shifts over a lifetime. No score is good or bad.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section className="container-content pt-20">
+        <div className="tile bg-lavender">
+          <h2 className="text-heading-lg">Your privacy</h2>
+          <p className="mt-4 max-w-reading text-lead">
+            Your answers, results, sex and age are stored only in this browser
+            and are never sent anywhere. The site counts page views anonymously
+            to see how many people visit.
           </p>
-        </div>
-      </section>
-
-      {/* Important Disclaimer */}
-      <section className="py-8 bg-sage-50 border-b border-sage-100">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-start gap-4">
-            <Leaf className="w-6 h-6 text-sage-600 flex-shrink-0 mt-1" />
-            <div>
-              <h2 className="text-lg font-serif font-semibold text-sage-800 mb-2">
-                A Thoughtful Reminder
-              </h2>
-              <div className="text-sage-700 space-y-2">
-                <p>
-                  <strong>This assessment is NOT:</strong>
-                </p>
-                <ul className="list-disc list-inside space-y-1 ml-4">
-                  <li>A clinical or diagnostic tool</li>
-                  <li>
-                    A substitute for professional psychological evaluation
-                  </li>
-                  <li>
-                    Appropriate for making medical, employment, or legal
-                    decisions
-                  </li>
-                  <li>A definitive measure of who you are as a person</li>
-                </ul>
-                <p className="mt-4">
-                  <strong>This assessment IS:</strong>
-                </p>
-                <ul className="list-disc list-inside space-y-1 ml-4">
-                  <li>An educational tool for self-reflection</li>
-                  <li>Based on well-researched psychological constructs</li>
-                  <li>
-                    A starting point for understanding personality tendencies
-                  </li>
-                  <li>Free and open-source, using public domain questions</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* The Big Five Model */}
-      <section className="py-12 bg-white/50">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 mb-6">
-            <BookOpen className="w-6 h-6 text-sage-600" />
-            <h2 className="text-2xl font-serif font-semibold text-warm-800">
-              The Big Five Model
-            </h2>
-          </div>
-
-          <div className="prose prose-warm max-w-none text-warm-600">
-            <p>
-              The Big Five personality model, also known as the Five-Factor
-              Model (FFM) or OCEAN model, is one of the most widely researched
-              and validated frameworks for understanding personality. It emerged
-              from decades of research using factor analysis to identify the
-              fundamental dimensions along which human personalities vary.
+          {deleted ? (
+            <p role="status" className="mt-8 font-semibold">
+              Your data has been deleted.
             </p>
+          ) : (
+            <button
+              type="button"
+              className="btn-secondary mt-8"
+              onClick={() => setConfirming(true)}
+            >
+              Delete my data
+            </button>
+          )}
+        </div>
+      </section>
 
-            <h3 className="text-warm-800 font-serif">The Five Traits</h3>
-
-            <div className="grid gap-4 not-prose my-6">
-              {[
-                {
-                  trait: 'Openness to Experience',
-                  color: 'bg-openness',
-                  lightColor: 'bg-openness-light',
-                  description:
-                    'Reflects imagination, creativity, intellectual curiosity, and preference for novelty and variety. People high in openness tend to be more adventurous and open to unconventional ideas.',
-                },
-                {
-                  trait: 'Conscientiousness',
-                  color: 'bg-conscientiousness',
-                  lightColor: 'bg-conscientiousness-light',
-                  description:
-                    'Reflects organization, dependability, self-discipline, and goal-oriented behavior. People high in conscientiousness tend to be reliable, hardworking, and achievement-oriented.',
-                },
-                {
-                  trait: 'Extraversion',
-                  color: 'bg-extraversion',
-                  lightColor: 'bg-extraversion-light',
-                  description:
-                    'Reflects sociability, assertiveness, positive emotions, and energy derived from social interaction. People high in extraversion tend to be outgoing and thrive in social situations.',
-                },
-                {
-                  trait: 'Agreeableness',
-                  color: 'bg-agreeableness',
-                  lightColor: 'bg-agreeableness-light',
-                  description:
-                    'Reflects cooperation, trust, empathy, and concern for social harmony. People high in agreeableness tend to be compassionate, trusting, and helpful.',
-                },
-                {
-                  trait: 'Emotional Stability',
-                  color: 'bg-neuroticism',
-                  lightColor: 'bg-neuroticism-light',
-                  description:
-                    'Reflects emotional resilience and the ability to remain calm under stress. People high in emotional stability tend to be even-tempered and less reactive to negative events.',
-                },
-              ].map(({ trait, color, lightColor, description }) => (
-                <div
-                  key={trait}
-                  className={`flex items-start gap-4 ${lightColor} rounded-xl p-4 border-l-4 border-current`}
-                  style={{
-                    borderColor: `var(--color-${trait.toLowerCase().split(' ')[0]})`,
-                  }}
+      <section className="container-content pt-20">
+        <h2 className="text-heading-lg">Sources</h2>
+        <ul className="mt-6 divide-y divide-hairline border-y border-hairline">
+          {REFERENCES.map(({ title, text, url, link }) => (
+            <li
+              key={title}
+              className="flex flex-col justify-between gap-x-10 gap-y-3 py-6 md:flex-row"
+            >
+              <div className="max-w-reading">
+                <h3 className="text-body-lg">{title}</h3>
+                <p className="mt-1">{text}</p>
+              </div>
+              {url && (
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-arrow flex-shrink-0 self-start"
                 >
-                  <div
-                    className={`w-3 h-3 ${color} rounded-full flex-shrink-0 mt-1.5`}
-                  />
-                  <div>
-                    <h4 className="font-semibold text-warm-700">{trait}</h4>
-                    <p className="text-sm text-warm-600 mt-1">{description}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <h3 className="text-warm-800 font-serif">The IPIP-NEO-120</h3>
-            <p>
-              This assessment uses the IPIP-NEO-120, a 120-item public domain
-              measure that provides scores for the Big Five traits and their 30
-              facets (6 facets per trait). The IPIP (International Personality
-              Item Pool) is a scientific collaboratory for the development of
-              personality measures.
-            </p>
-            <p>
-              The items are representations of the NEO-PI-R™ developed by Costa
-              and McCrae, adapted for public use. Research has shown strong
-              correlations between the IPIP scales and the original proprietary
-              measures.
-            </p>
-          </div>
-        </div>
+                  {link}
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
 
-      {/* Ethical Considerations */}
-      <section className="py-12">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 mb-6">
-            <Shield className="w-6 h-6 text-sage-600" />
-            <h2 className="text-2xl font-serif font-semibold text-warm-800">
-              Ethical Considerations
-            </h2>
+      {confirming && (
+        <Dialog title="Delete your data?" onClose={() => setConfirming(false)}>
+          <p>
+            This removes your results and any unfinished test from this browser.
+            It cannot be undone.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="btn-dark flex-1"
+              onClick={() => {
+                deleteAllData();
+                setConfirming(false);
+                setDeleted(true);
+              }}
+            >
+              Delete my data
+            </button>
+            <button
+              type="button"
+              className="btn-secondary flex-1"
+              onClick={() => setConfirming(false)}
+            >
+              Keep it
+            </button>
           </div>
-
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="card-zen">
-              <h3 className="font-semibold text-warm-700 mb-3">
-                Privacy & Data
-              </h3>
-              <ul className="space-y-2 text-warm-600">
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-sage-500 flex-shrink-0 mt-1" />
-                  <span>All data is stored locally on your device</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-sage-500 flex-shrink-0 mt-1" />
-                  <span>
-                    No personal information is collected or transmitted
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-sage-500 flex-shrink-0 mt-1" />
-                  <span>You can clear your data at any time</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="card-zen">
-              <h3 className="font-semibold text-warm-700 mb-3">
-                Responsible Use
-              </h3>
-              <ul className="space-y-2 text-warm-600">
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-sage-500 flex-shrink-0 mt-1" />
-                  <span>
-                    Results should not be used for hiring or selection
-                  </span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-sage-500 flex-shrink-0 mt-1" />
-                  <span>Avoid using results to label or stereotype others</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-sage-500 flex-shrink-0 mt-1" />
-                  <span>Personality is complex and context-dependent</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Interpreting Results */}
-      <section className="py-12 bg-white/50">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 mb-6">
-            <Scale className="w-6 h-6 text-sage-600" />
-            <h2 className="text-2xl font-serif font-semibold text-warm-800">
-              How to Interpret Your Results
-            </h2>
-          </div>
-
-          <div className="prose prose-warm max-w-none text-warm-600">
-            <h3 className="text-warm-800 font-serif mt-2 text-lg font-medium">
-              Results Reflect Tendencies, Not Destiny
-            </h3>
-            <p>
-              Your scores indicate general tendencies in how you typically
-              think, feel, and behave. They are not fixed or deterministic.
-              People can and do adapt their behavior based on context,
-              motivation, and effort.
-            </p>
-
-            <h3 className="text-warm-800 font-serif mt-2 text-lg font-medium">
-              No Score is "Good" or "Bad"
-            </h3>
-            <p>
-              Each trait represents a spectrum with potential strengths at both
-              ends. For example, lower extraversion isn't worse than higher
-              extraversion—it simply reflects a different style of engaging with
-              the world, each with its own advantages.
-            </p>
-
-            <h3 className="text-warm-800 font-serif mt-2 text-lg font-medium">
-              Context Matters
-            </h3>
-            <p>
-              The same trait can be advantageous in some situations and
-              challenging in others. High conscientiousness might excel in
-              structured environments but feel constraining in highly creative
-              or spontaneous settings.
-            </p>
-
-            <h3 className="text-warm-800 font-serif mt-2 text-lg font-medium">
-              Self-Report Limitations
-            </h3>
-            <p>
-              This assessment relies on your honest self-reflection. Results may
-              be influenced by:
-            </p>
-            <ul>
-              <li>Current mood or recent experiences</li>
-              <li>How you want to see yourself vs. how you actually behave</li>
-              <li>Cultural differences in interpreting questions</li>
-              <li>The specific context you imagine when answering</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* References */}
-      <section className="py-12 bg-white/50">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-2xl font-serif font-semibold text-warm-800 mb-6">
-            References & Resources
-          </h2>
-
-          <div className="space-y-4">
-            {[
-              {
-                title: 'International Personality Item Pool (IPIP)',
-                description:
-                  'Source of the public domain personality items used in this assessment.',
-                url: 'https://ipip.ori.org/',
-              },
-              {
-                title: 'Costa, P. T., & McCrae, R. R. (1992)',
-                description:
-                  'Revised NEO Personality Inventory (NEO-PI-R) and NEO Five-Factor Inventory (NEO-FFI) professional manual.',
-                url: null,
-              },
-              {
-                title: 'John, O. P., & Srivastava, S. (1999)',
-                description:
-                  'The Big Five trait taxonomy: History, measurement, and theoretical perspectives.',
-                url: null,
-              },
-            ].map(({ title, description, url }) => (
-              <div
-                key={title}
-                className="flex items-start gap-4 p-4 bg-sage-50 rounded-xl"
-              >
-                <div className="flex-1">
-                  <h3 className="font-medium text-warm-700">{title}</h3>
-                  <p className="text-sm text-warm-500 mt-1">{description}</p>
-                </div>
-                {url && (
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-shrink-0 p-2 text-sage-400 hover:text-sage-600 transition-colors"
-                  >
-                    <ExternalLink className="w-5 h-5" />
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -1,398 +1,400 @@
-import { useRef, useEffect, useState } from 'react';
-import jsPDF from 'jspdf';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import html2canvas from 'html2canvas';
-import { TestResults, TRAIT_LABELS, BigFiveTrait } from '../types';
+import jsPDF from 'jspdf';
+import {
+  describeNormGroup,
+  describePercentile,
+  formatScore,
+  getScoreRangeLabel,
+} from '../lib/format';
+import { getTraitInsights, ProfileSummary } from '../lib/insights';
 import { InterpretationReport } from '../lib/interpretations';
+import { NORM_SAMPLE_SIZE } from '../lib/norms';
+import { TRAIT_STYLES } from '../lib/traitStyles';
+import { TestResults } from '../types';
+import Dialog from './Dialog';
+import ScoreTrack from './ScoreTrack';
+import { TraitChart, TraitRadar } from './TraitChart';
 
 interface PDFReportProps {
   results: TestResults;
-  interpretationReport: InterpretationReport[];
-  fullName: string;
+  reports: InterpretationReport[];
+  summary: ProfileSummary;
+  name: string;
   onClose: () => void;
 }
 
-// Muted zen-inspired trait colors
-const TRAIT_COLORS: Record<BigFiveTrait, string> = {
-  openness: '#9b8ab8',
-  conscientiousness: '#7d9f7d',
-  extraversion: '#c4a574',
-  agreeableness: '#7ba4ad',
-  neuroticism: '#b89898',
-};
+// A4 at 96 dpi. Pages are laid out at this size and exported one by one.
+const PAGE_WIDTH = 794;
+const PAGE_HEIGHT = 1123;
+const EXPORT_SCALE = 2;
+// As many as fit on the page with the longest texts.
+const MAX_STANDOUTS = 4;
 
+/** Lay the report out off-screen, save it as a PDF, then close. */
 export default function PDFReport({
   results,
-  interpretationReport,
-  fullName,
+  reports,
+  summary,
+  name,
   onClose,
 }: PDFReportProps) {
-  const reportRef = useRef<HTMLDivElement>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const pagesRef = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
 
-  const completedDate = new Date(results.completedAt);
-  const formattedDate = completedDate.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-  const formattedTime = completedDate.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-
-  const generatePDF = async () => {
-    if (!reportRef.current || isGenerating) return;
-
-    setIsGenerating(true);
-    setError(null);
-
-    try {
-      await document.fonts.ready;
-
-      const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
-      });
-
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-
-      // Get all content sections
-      const sections = reportRef.current.querySelectorAll('[data-pdf-section]');
-      if (sections.length === 0) {
-        throw new Error('No sections found to generate');
-      }
-
-      let isFirstPage = true;
-
-      for (let i = 0; i < sections.length; i++) {
-        const section = sections[i] as HTMLElement;
-
-        // Render the section to canvas
-        const canvas = await html2canvas(section, {
-          scale: 2,
-          useCORS: true,
-          allowTaint: true,
-          logging: false,
-          backgroundColor: '#ffffff',
-          width: section.offsetWidth,
-          height: section.offsetHeight,
+  const generate = useCallback(
+    async (isCancelled: () => boolean) => {
+      try {
+        await document.fonts.ready;
+        const pdf = new jsPDF({
+          unit: 'px',
+          format: [PAGE_WIDTH, PAGE_HEIGHT],
+          // Without this, jsPDF does not treat px as 1/96 inch and the pages
+          // come out larger than A4.
+          hotfixes: ['px_scaling'],
         });
-
-        if (canvas.width === 0 || canvas.height === 0) {
-          continue;
+        const pages = pagesRef.current!.querySelectorAll<HTMLElement>(
+          '[data-pdf-page]',
+        );
+        for (const [i, page] of [...pages].entries()) {
+          const canvas = await html2canvas(page, {
+            scale: EXPORT_SCALE,
+            logging: false,
+          });
+          if (isCancelled()) return;
+          if (i > 0) pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+          pdf.addImage(
+            canvas.toDataURL('image/jpeg', 0.92),
+            'JPEG',
+            0,
+            0,
+            pdf.internal.pageSize.getWidth(),
+            pdf.internal.pageSize.getHeight(),
+          );
         }
-
-        // Calculate how many pages this section needs
-        const imgWidth = pdfWidth - 8; // 4mm margin on each side
-        const scaleFactor = imgWidth / canvas.width;
-        const scaledHeight = canvas.height * scaleFactor;
-        const pageContentHeight = pdfHeight - 8; // 4mm margin top and bottom
-
-        // If section fits on one page
-        if (scaledHeight <= pageContentHeight) {
-          if (!isFirstPage) {
-            pdf.addPage();
-          }
-          const imgData = canvas.toDataURL('image/jpeg', 0.92);
-          pdf.addImage(imgData, 'JPEG', 4, 4, imgWidth, scaledHeight);
-          isFirstPage = false;
-        } else {
-          // Section needs multiple pages - slice the canvas
-          const totalPagesNeeded = Math.ceil(scaledHeight / pageContentHeight);
-          const sliceHeight = Math.floor(canvas.height / totalPagesNeeded);
-
-          for (let pageNum = 0; pageNum < totalPagesNeeded; pageNum++) {
-            if (!isFirstPage) {
-              pdf.addPage();
-            }
-
-            // Create a slice of the canvas
-            const sliceCanvas = document.createElement('canvas');
-            sliceCanvas.width = canvas.width;
-
-            // For the last slice, take whatever is remaining
-            const isLastSlice = pageNum === totalPagesNeeded - 1;
-            const currentSliceHeight = isLastSlice
-              ? canvas.height - pageNum * sliceHeight
-              : sliceHeight;
-
-            sliceCanvas.height = currentSliceHeight;
-
-            const ctx = sliceCanvas.getContext('2d');
-            if (ctx) {
-              ctx.drawImage(
-                canvas,
-                0,
-                pageNum * sliceHeight, // source x, y
-                canvas.width,
-                currentSliceHeight, // source width, height
-                0,
-                0, // dest x, y
-                canvas.width,
-                currentSliceHeight, // dest width, height
-              );
-
-              const sliceImgData = sliceCanvas.toDataURL('image/jpeg', 0.92);
-              const sliceScaledHeight = currentSliceHeight * scaleFactor;
-              pdf.addImage(
-                sliceImgData,
-                'JPEG',
-                4,
-                4,
-                imgWidth,
-                sliceScaledHeight,
-              );
-            }
-
-            isFirstPage = false;
-          }
-        }
+        const date = new Date(results.completedAt).toISOString().slice(0, 10);
+        pdf.save(`big-five-report-${date}.pdf`);
+        onClose();
+      } catch (error) {
+        console.error('Failed to create the PDF:', error);
+        if (!isCancelled()) setFailed(true);
       }
+    },
+    [results.completedAt, onClose],
+  );
 
-      pdf.save(
-        `big-five-personality-report-${results.sessionId.slice(0, 8)}.pdf`,
-      );
-      onClose();
-    } catch (error) {
-      console.error('Error generating PDF:', error);
-      setError(
-        error instanceof Error ? error.message : 'Failed to generate PDF',
-      );
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  // Auto-generate PDF on mount
+  // Runs once per opening. The ref keeps later renders from restarting it.
+  const generateRef = useRef(generate);
   useEffect(() => {
-    const timer = setTimeout(() => {
-      generatePDF();
-    }, 800);
-
-    return () => clearTimeout(timer);
+    let cancelled = false;
+    // Wait a frame so the pages are laid out before they are captured.
+    const frame = requestAnimationFrame(() =>
+      generateRef.current(() => cancelled),
+    );
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
   }, []);
 
   return (
     <>
-      {/* Loading/Error overlay */}
-      {(isGenerating || error) && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl p-6 max-w-sm mx-4 text-center">
-            {isGenerating && (
-              <>
-                <div className="w-12 h-12 border-4 border-sage-200 border-t-sage-600 rounded-full animate-spin mx-auto mb-4" />
-                <p className="text-warm-700 font-medium">
-                  Generating your PDF report...
-                </p>
-                <p className="text-warm-500 text-sm mt-2">
-                  This may take a few moments
-                </p>
-              </>
-            )}
-            {error && (
-              <>
-                <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <span className="text-red-500 text-2xl">!</span>
-                </div>
-                <p className="text-warm-700 font-medium mb-2">
-                  Error generating PDF
-                </p>
-                <p className="text-warm-500 text-sm mb-4">{error}</p>
-                <div className="flex gap-2 justify-center">
-                  <button
-                    onClick={() => {
-                      setError(null);
-                      generatePDF();
-                    }}
-                    className="px-4 py-2 bg-sage-600 text-white rounded-lg hover:bg-sage-700 transition-colors"
-                  >
-                    Try Again
-                  </button>
-                  <button
-                    onClick={onClose}
-                    className="px-4 py-2 bg-warm-200 text-warm-700 rounded-lg hover:bg-warm-300 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-      {/* Hidden report container - using absolute positioning off-screen instead of display:none */}
-      <div className="fixed" style={{ left: '-9999px', top: 0 }}>
-        <div ref={reportRef} className="bg-white" style={{ width: '210mm' }}>
-          {/* SECTION 1: Title and Overview */}
-          <div
-            data-pdf-section
-            style={{
-              width: '210mm',
-              padding: '15mm 20mm',
-              boxSizing: 'border-box',
-              backgroundColor: '#ffffff',
-            }}
-          >
-            {/* Header */}
-            <div className="text-center mb-8">
-              <div className="mb-6 pb-6 border-b-2 border-sage-200">
-                <h1 className="text-4xl font-serif font-bold text-warm-800 mb-3">
-                  Big Five Personality Report
-                </h1>
-                {fullName && (
-                  <p className="text-2xl font-serif text-warm-700 mb-3">
-                    for {fullName}
-                  </p>
-                )}
-                <div className="flex items-center justify-center gap-4 text-warm-600">
-                  <span className="text-sm">
-                    Assessment Date: {formattedDate}
-                  </span>
-                  <span className="text-sage-300">•</span>
-                  <span className="text-sm">Time: {formattedTime}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Overview Section */}
-            <div>
-              <div className="flex items-center gap-3 mb-5 pb-3 border-b-2 border-sage-200">
-                <div className="w-1 h-8 bg-sage-400 rounded-full"></div>
-                <h2 className="text-2xl font-serif font-bold text-warm-800">
-                  Your Personality Snapshot
-                </h2>
-              </div>
-              <div className="space-y-3">
-                {interpretationReport.map((report) => (
-                  <div
-                    key={report.trait}
-                    className="flex items-center gap-4 p-4 rounded-xl bg-white border border-sage-100"
-                  >
-                    <div
-                      className="w-6 h-6 rounded-full flex-shrink-0 shadow-sm"
-                      style={{ backgroundColor: TRAIT_COLORS[report.trait] }}
-                    />
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-semibold text-warm-800">
-                          {TRAIT_LABELS[report.trait]}
-                        </span>
-                        <span className="font-bold text-warm-800 text-lg">
-                          {report.score}%
-                        </span>
-                      </div>
-                      <div className="h-2.5 bg-sage-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${report.score}%`,
-                            backgroundColor: TRAIT_COLORS[report.trait],
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* FINAL SECTION: Closing */}
-          <div
-            data-pdf-section
-            style={{
-              width: '210mm',
-              padding: '15mm 20mm',
-              boxSizing: 'border-box',
-              backgroundColor: '#ffffff',
-            }}
-          >
-            <div className="flex items-center gap-3 mb-6 pb-4 border-b-2 border-sage-200">
-              <div className="w-1 h-8 bg-sage-400 rounded-full"></div>
-              <h2 className="text-2xl font-serif font-bold text-warm-800">
-                Moving Forward
-              </h2>
-            </div>
-
-            <div className="bg-sage-50 rounded-xl p-6 mb-6">
-              <h3 className="text-lg font-serif font-bold text-warm-800 mb-4">
-                Remember
-              </h3>
-              <ul className="space-y-3 text-sm text-warm-700">
-                <li className="flex items-start gap-3">
-                  <span className="text-sage-500">✓</span>
-                  <span>
-                    Your personality traits are tendencies, not limitations.
-                    They describe how you naturally operate, not what you're
-                    capable of.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-sage-500">✓</span>
-                  <span>
-                    All trait levels have their strengths. There's no "ideal"
-                    personality profile—diversity in personalities is valuable.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-sage-500">✓</span>
-                  <span>
-                    Personality can shift over time and across situations. This
-                    assessment captures a snapshot of your current tendencies.
-                  </span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="text-sage-500">✓</span>
-                  <span>
-                    Use these insights for self-awareness and growth, not for
-                    self-criticism or limiting beliefs about yourself.
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="bg-white border border-sage-200 rounded-xl p-6 mb-8">
-              <h3 className="text-lg font-serif font-bold text-warm-800 mb-4">
-                About the Big Five Model
-              </h3>
-              <p className="text-sm text-warm-700 leading-relaxed mb-4">
-                The Big Five personality model (also known as the Five-Factor
-                Model or OCEAN) is one of the most widely researched and
-                validated frameworks in personality psychology. It measures five
-                broad dimensions of personality that have been consistently
-                found across different cultures and languages.
-              </p>
-              <p className="text-sm text-warm-700 leading-relaxed">
-                This assessment uses the IPIP-NEO-120, a 120-question inventory
-                from the International Personality Item Pool, which is a public
-                domain collection of personality measures developed for
-                scientific research.
-              </p>
-            </div>
-
-            {/* Footer */}
-            <div className="pt-6 border-t-2 border-sage-200 text-center">
-              <p className="text-base text-warm-700 font-serif font-semibold mb-2">
-                Big Five Personality Assessment Report
-              </p>
-              <p className="text-sm text-warm-500 mb-4">
-                Based on the IPIP-NEO-120 • International Personality Item Pool
-                • Public Domain
-              </p>
-              <div className="flex items-center justify-center gap-6 text-xs text-warm-400">
-                <span>Session ID: {results.sessionId.slice(0, 16)}</span>
-                <span>•</span>
-                <span>
-                  Generated: {formattedDate} at {formattedTime}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+      <Dialog
+        title={failed ? 'The PDF could not be created' : 'Creating your PDF'}
+        onClose={onClose}
+      >
+        <p>
+          {failed
+            ? 'Please try again. If it keeps failing, try another browser.'
+            : 'This takes a few seconds.'}
+        </p>
+        <button type="button" className="btn-secondary mt-6" onClick={onClose}>
+          {failed ? 'Close' : 'Cancel'}
+        </button>
+      </Dialog>
+      <div
+        ref={pagesRef}
+        aria-hidden="true"
+        className="fixed top-0"
+        style={{ left: -9999, width: PAGE_WIDTH }}
+      >
+        <ReportPages
+          results={results}
+          reports={reports}
+          summary={summary}
+          name={name}
+        />
       </div>
     </>
+  );
+}
+
+function ReportPages({
+  results,
+  reports,
+  summary,
+  name,
+}: Omit<PDFReportProps, 'onClose'>) {
+  const hasNorms = results.version > 1;
+  const date = new Date(results.completedAt).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  const standouts = summary.standoutFacets
+    .slice(0, MAX_STANDOUTS)
+    .flatMap(({ facet }) =>
+      reports.flatMap((report) =>
+        report.facets
+          .filter((f) => f.facet === facet)
+          .map((f) => ({ trait: report.trait, facet: f })),
+      ),
+    );
+  const hasBlends = summary.personalityBlends.length > 0;
+  const total = reports.length + (hasBlends ? 4 : 3);
+
+  return (
+    <>
+      <Page number={1} total={total}>
+        <h1 className="text-display-md">
+          {name ? `${name}’s personality profile` : 'Your personality profile'}
+        </h1>
+        <p className="mt-3 text-muted">
+          {date}
+          {hasNorms && `, compared with ${describeNormGroup(results.normGroup)}`}
+        </p>
+        <div className="mt-9">
+          <TraitChart traits={results.traits} interactive={false} />
+        </div>
+        <div className="mt-6 flex items-center gap-8">
+          <div className="w-[320px] flex-shrink-0">
+            <TraitRadar traits={results.traits} />
+          </div>
+          <div className="space-y-3 text-body-sm">
+            {hasNorms ? (
+              <>
+                <p>
+                  The dot is your percentile: at the 70th, you scored higher
+                  than 70 in 100 people. The shaded band is the likely range of
+                  your true score, since no test is exact.
+                </p>
+                <p>On the shape, the dashed line is the average.</p>
+              </>
+            ) : (
+              <p>
+                This result is from an earlier version of the test. Its
+                percentages show how strongly you agreed, not how you compare
+                with other people.
+              </p>
+            )}
+            {results.quality && results.quality.issues.length > 0 && (
+              <p>
+                <strong>Read with care.</strong> Some answers looked rushed or
+                inconsistent, so these scores may be less accurate.
+              </p>
+            )}
+          </div>
+        </div>
+      </Page>
+
+      <Page number={2} total={total}>
+        <h2 className="text-heading-lg">At a glance</h2>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          {[
+            ['How you communicate', summary.communicationStyle],
+            ['Under stress', summary.stressResponse],
+            ['What drives you', summary.motivationDrivers.join('. ')],
+            ['Work that may suit you', summary.idealEnvironments.join('. ')],
+          ].map(([title, text], i) => (
+            <div
+              key={title}
+              className={`rounded-md p-5 ${i % 3 === 0 ? 'bg-lavender' : 'bg-primary-soft'}`}
+            >
+              <h3 className="text-body-lg">{title}</h3>
+              <p className="mt-1 text-body-sm">{text}</p>
+            </div>
+          ))}
+        </div>
+        {standouts.length > 0 && (
+          <>
+            <h2 className="mt-9 text-heading-md">What sets you apart</h2>
+            <ul className="mt-5 space-y-5">
+              {standouts.map(({ trait, facet }) => (
+                <li key={facet.facet} className="text-body-sm">
+                  <div className="flex justify-between">
+                    <strong>{facet.facetLabel}</strong>
+                    <span>{formatScore(facet.score)}</span>
+                  </div>
+                  <div className="my-2">
+                    <ScoreTrack
+                      score={facet.score}
+                      color={TRAIT_STYLES[trait].bg}
+                      size="sm"
+                    />
+                  </div>
+                  <p>{facet.interpretation}</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Page>
+
+      {hasBlends && (
+        <Page number={3} total={total}>
+          <h2 className="text-heading-lg">How your traits combine</h2>
+          <p className="mt-2 text-muted">
+            Your most pronounced traits work together. The best fit comes first.
+          </p>
+          <div className="mt-6 space-y-5">
+            {summary.personalityBlends.map((blend) => (
+              <div key={blend.name} className="rounded-md bg-primary-soft p-6">
+                <h3 className="text-heading-md">{blend.name}</h3>
+                <p className="mt-1">{blend.description}</p>
+                <div className="mt-4 grid grid-cols-2 gap-6 text-body-sm">
+                  {[
+                    { title: 'Strengths', items: blend.strengths },
+                    { title: 'Watch out for', items: blend.watchOuts },
+                  ].map(({ title, items }) => (
+                    <div key={title}>
+                      <strong>{title}</strong>
+                      <ul className="mt-1">
+                        {items.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Page>
+      )}
+
+      {reports.map((report, i) => (
+        <Page
+          key={report.trait}
+          number={i + (hasBlends ? 4 : 3)}
+          total={total}
+        >
+          <TraitPage report={report} />
+        </Page>
+      ))}
+
+      <Page number={total} total={total}>
+        <h2 className="text-heading-lg">Reading your report</h2>
+        <ul className="mt-6 list-disc space-y-3 pl-5">
+          <li>
+            Traits are tendencies, not limits. They describe what comes
+            naturally, not what you are capable of.
+          </li>
+          <li>
+            No score is good or bad. Both ends of every trait have strengths.
+          </li>
+          <li>
+            Personality shifts with time and situation. This is how you
+            described yourself on one day.
+          </li>
+          <li>
+            This is not a diagnosis. Do not use it for hiring, medical or legal
+            decisions.
+          </li>
+        </ul>
+        <h2 className="mt-12 text-heading-lg">About the test</h2>
+        <p className="mt-5">
+          {hasNorms
+            ? `The IPIP-NEO-120 (Johnson, 2014) measures the Big Five traits and 30 facets with 120 public domain questions. Percentiles come from ${NORM_SAMPLE_SIZE.toLocaleString('en-US')} people who answered the same questions online. They chose to take part, 72% live in the United States and half are 21 or younger, so they do not stand for everyone.`
+            : 'This result comes from an earlier version of the test, which used 120 public domain questions but not the published set. It has no comparison group.'}
+        </p>
+        <p className="mt-4">
+          Questions: International Personality Item Pool, ipip.ori.org.
+          {hasNorms && ' Comparison data: osf.io/tbmh5.'}
+        </p>
+      </Page>
+    </>
+  );
+}
+
+function TraitPage({ report }: { report: InterpretationReport }) {
+  const { score } = report;
+  const { bg, soft } = TRAIT_STYLES[report.trait];
+  const insights = getTraitInsights(report.trait, score.range);
+  const lists = [
+    { title: 'Strengths', items: insights.strengths },
+    { title: 'Watch out for', items: insights.challenges },
+    { title: 'Ideas for growth', items: insights.growthTips },
+  ];
+
+  return (
+    <>
+      <div className={`rounded-md p-6 ${soft}`}>
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-heading-lg">{report.traitLabel}</h2>
+          <strong>{formatScore(score)}</strong>
+        </div>
+        <p className="mt-2 text-body-sm">
+          {score.percentile !== null && (
+            <strong>{describePercentile(score.percentile)}. </strong>
+          )}
+          {report.traitInterpretation}
+        </p>
+      </div>
+      <div className="mt-6 grid grid-cols-2 gap-x-8 gap-y-5">
+        {report.facets.map((facet) => (
+          <div key={facet.facet}>
+            <div className="flex items-baseline justify-between text-body-sm">
+              <strong>{facet.facetLabel}</strong>
+              <span className="text-caption font-normal text-muted">
+                {getScoreRangeLabel(facet.score.range)},{' '}
+                {formatScore(facet.score)}
+              </span>
+            </div>
+            <div className="my-3">
+              <ScoreTrack score={facet.score} color={bg} size="sm" />
+            </div>
+            <p className="text-[13px] leading-normal">{facet.interpretation}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-7 grid grid-cols-3 gap-6 border-t border-hairline pt-5">
+        {lists.map(({ title, items }) => (
+          <div key={title}>
+            <h3 className="text-body">{title}</h3>
+            <ul className="mt-2 space-y-1.5 text-[13px] leading-normal">
+              {items.slice(0, 3).map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Page({
+  number,
+  total,
+  children,
+}: {
+  number: number;
+  total: number;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-pdf-page
+      className="relative overflow-hidden bg-canvas px-14 pt-12"
+      style={{ width: PAGE_WIDTH, height: PAGE_HEIGHT }}
+    >
+      {children}
+      <p className="absolute inset-x-14 bottom-7 flex justify-between text-[13px] text-muted">
+        <span>Big Five personality report</span>
+        <span>
+          {number} / {total}
+        </span>
+      </p>
+    </div>
   );
 }

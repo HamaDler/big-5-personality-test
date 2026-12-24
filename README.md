@@ -1,6 +1,6 @@
 # Big Five Personality Test
 
-A beautifully designed, scientifically-validated personality assessment application based on the **IPIP-NEO-120** inventory. Features a calming zen-inspired interface with sage green accents and minimal illustrations.
+A free Big Five personality test that runs entirely in the browser. It uses the published **IPIP-NEO-120** questionnaire and compares your answers with those of 410,376 other people.
 
 ![Big Five Test](https://img.shields.io/badge/IPIP--NEO--120-Public%20Domain-green)
 ![React](https://img.shields.io/badge/React-18.3-blue)
@@ -12,60 +12,46 @@ A beautifully designed, scientifically-validated personality assessment applicat
 
 ### Assessment
 
-- **Complete IPIP-NEO-120 Implementation**: All 120 public domain items measuring the Big Five personality traits
-- **Multi-Step Questionnaire**: 10-step form (12 questions per step) with progress tracking
-- **Scientifically Accurate Scoring**: Proper handling of reverse-scored items, facet calculations, and trait aggregation
-- **30 Facet Breakdown**: Detailed sub-trait analysis (6 facets per trait)
+- **The published IPIP-NEO-120**: all 120 public domain items, in the original order and with the original scoring key
+- **Percentile scores**: see how you compare with others, optionally of the same sex and age
+- **Likely ranges**: every score shows where your true score probably falls, since no test is exact
+- **30 facets**: 6 narrower traits behind each of the five
+- **Answer checks**: a notice appears when answers look rushed or inconsistent
 
-### Results & Insights
+### Results
 
-- **Comprehensive Reports**: Detailed trait interpretations with personalized insights
-- **Personality Profile**: Unique personality pattern identification
-- **Interesting Facts**: Research-backed facts about each trait level
-- **Career Environments**: Suitable work environments based on your profile
-- **Growth Tips**: Actionable suggestions for personal development
-- **Relationship Insights**: How your traits influence relationships
-- **Interactive Charts**: Radar and bar chart visualizations
+- **Charts** for the five traits and all facets
+- **Trait blends**, ranked by how well they fit
+- **Strengths, watch-outs and ideas for growth** for each trait
+- **PDF report** to download
 
 ### User Experience
 
-- **Zen-Inspired Design**: Calming sage green theme with warm neutral tones
-- **Minimal SVG Illustrations**: Custom-designed illustrations using the primary color palette
-- **Mobile Responsive**: Fully optimized for all screen sizes
-- **Pause & Resume**: Save your progress and continue later
-- **PDF Export**: Download professional reports of your results
-- **Privacy-First**: All data stored locally in your browser
-- **Accessible**: Follows WCAG guidelines
-
-## 🎨 Design System
-
-The application features a serene, welcoming aesthetic:
-
-- **Primary Color**: Sage green (`#627362`) with a full shade range
-- **Typography**: Inter (sans-serif) for body, Lora (serif) for headings
-- **Muted Trait Colors**: Soft, harmonious colors for each personality trait
-- **Glass Effects**: Subtle backdrop blur and transparency
-- **Smooth Animations**: Gentle fade-in, float, and breathe animations
+- **One question at a time**, with keyboard shortcuts 1–5
+- **Pause and resume**: progress survives a refresh
+- **Private**: answers and results stay in your browser, and you can delete them on the About page
+- **Works on phones** and with reduced motion
 
 ## 🧠 The Big Five Traits
 
-| Trait                 | Color       | Description                                       |
-| --------------------- | ----------- | ------------------------------------------------- |
-| **Openness**          | Soft Purple | Creativity, curiosity, and preference for novelty |
-| **Conscientiousness** | Muted Green | Organization, dependability, and self-discipline  |
-| **Extraversion**      | Warm Gold   | Sociability, assertiveness, and positive emotions |
-| **Agreeableness**     | Soft Teal   | Cooperation, trust, and empathy                   |
-| **Neuroticism**       | Dusty Rose  | Emotional sensitivity and stress response         |
+| Trait                   | Description                                       |
+| ----------------------- | ------------------------------------------------- |
+| **Openness**            | Creativity, curiosity, and preference for novelty |
+| **Conscientiousness**   | Organization, dependability, and self-discipline  |
+| **Extraversion**        | Sociability, assertiveness, and positive emotions |
+| **Agreeableness**       | Cooperation, trust, and empathy                   |
+| **Emotional Stability** | Calm and resilience (the reverse of neuroticism)  |
 
 ## 🛠 Tech Stack
 
 - **Frontend**: React 18, TypeScript
-- **Styling**: Tailwind CSS with custom zen color palette
+- **Styling**: Tailwind CSS with custom design tokens
 - **Routing**: React Router v6
-- **Charts**: Recharts
+- **Charts**: Plain HTML and SVG
 - **PDF Generation**: jsPDF + html2canvas
 - **Icons**: Lucide React
 - **Build**: Vite
+- **Tests**: Vitest
 
 ## 🚀 Getting Started
 
@@ -90,6 +76,15 @@ npm run dev
 
 The app will be available at `http://localhost:5173`
 
+In development, a **Dev: prefill** button in the bottom-left corner fills in a whole test, so you can check the results, charts and PDF right away. It is not part of the production build.
+
+### Checks
+
+```bash
+npm run lint
+npm test
+```
+
 ### Build for Production
 
 ```bash
@@ -101,31 +96,15 @@ npm run preview
 
 ```
 src/
-├── components/              # Reusable UI components
-│   ├── Layout.tsx           # Main layout with header/footer
-│   ├── TraitChart.tsx       # Radar and bar chart visualizations
-│   ├── FacetBreakdown.tsx   # Expandable facet detail views
-│   ├── PDFReport.tsx        # PDF generation component
-│   └── ZenIllustrations.tsx # Custom SVG illustrations
-├── context/
-│   └── TestContext.tsx      # Global state management
-├── data/
-│   └── questions.ts         # All 120 IPIP-NEO-120 items
-├── lib/
-│   ├── scoring.ts           # Scoring algorithm with reverse scoring
-│   ├── interpretations.ts   # Trait/facet interpretations
-│   ├── insights.ts          # Personalized insights generation
-│   └── storage.ts           # Local storage utilities
-├── pages/
-│   ├── HomePage.tsx         # Landing page with illustrations
-│   ├── TestPage.tsx         # Multi-step questionnaire (10 steps)
-│   ├── ResultsPage.tsx      # Comprehensive results dashboard
-│   └── AboutPage.tsx        # Information & ethical disclaimers
-├── types/
-│   └── index.ts             # TypeScript type definitions
-├── index.css                # Global styles & zen theme utilities
-├── App.tsx                  # Main app with routing
-└── main.tsx                 # Entry point
+├── components/   # Layout, charts, dialog, PDF report
+├── context/      # Test state, saved to localStorage
+├── data/         # The 120 questions and the comparison data
+├── dev/          # Prefill panel (development only)
+├── lib/          # Scoring, percentiles, answer checks, texts, storage (with tests)
+├── pages/        # Home, test, results, insights, about
+└── types/        # Shared types
+scripts/
+└── build_norms.py  # Rebuilds the comparison data
 ```
 
 ## Scoring Methodology
@@ -144,15 +123,20 @@ For reverse-scored items: `adjusted_score = 6 - response`
 
 ### Score Calculation
 
-1. **Facet Score**: Mean of 4 items per facet (raw: 1-5)
-2. **Trait Score**: Mean of 6 facet scores (raw: 1-5)
-3. **Percent Score**: `((raw_score - 1) / 4) * 100`
+1. **Facet score**: mean of its 4 items (1–5)
+2. **Trait score**: mean of its 6 facets (1–5)
+3. **Percentile**: the share of the comparison group with a lower score, counting ties as half
+4. **Likely range**: 80% range, based on how reliable each scale is
 
 ### Score Ranges
 
-- **Low**: 0-35%
-- **Moderate**: 36-65%
-- **High**: 66-100%
+- **Lower**: 30th percentile and below
+- **Middle**: 31st–69th
+- **Higher**: 70th and above
+
+### Comparison Data
+
+Percentiles come from 410,376 complete records in [Johnson's public IPIP-NEO data](https://osf.io/tbmh5/). These people chose to take the test online, 72% live in the United States, and half are 21 or younger, so they do not represent everyone. `scripts/build_norms.py` rebuilds the data.
 
 ## Ethical Considerations
 
@@ -162,7 +146,6 @@ This application follows responsible assessment practices:
 - ✅ Results framed as tendencies, not fixed traits
 - ✅ No deterministic or identity-defining language
 - ✅ Privacy-first design with local data storage
-- ✅ Links to mental health resources
 - ✅ Educational purpose clearly stated
 
 ## Deployment
@@ -208,6 +191,7 @@ This project is licensed under the MIT License. The IPIP-NEO-120 items are in th
 ## Acknowledgments
 
 - [International Personality Item Pool (IPIP)](https://ipip.ori.org/)
+- Johnson, J. A. (2014) for the IPIP-NEO-120 and its public data
 - Costa, P. T., & McCrae, R. R. (1992) for the original NEO-PI-R
 - The open-source community for the amazing tools used in this project
 

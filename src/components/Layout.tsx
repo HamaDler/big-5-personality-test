@@ -1,116 +1,113 @@
-import { ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Home, FileText, BarChart3, Info, Leaf } from 'lucide-react';
+import { ReactNode, useEffect, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
+import { useTest } from '../context/TestContext';
 
-interface LayoutProps {
-  children: ReactNode;
-}
+const NAV_ITEMS = [
+  { path: '/results', label: 'Results' },
+  { path: '/about', label: 'How it works' },
+];
 
-export default function Layout({ children }: LayoutProps) {
-  const location = useLocation();
+export default function Layout({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const { state } = useTest();
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  const navItems = [
-    { path: '/', label: 'Home', icon: Home },
-    { path: '/test', label: 'Assessment', icon: FileText },
-    { path: '/results', label: 'Results', icon: BarChart3 },
-    { path: '/about', label: 'About', icon: Info },
-  ];
+  useEffect(() => setMenuOpen(false), [pathname]);
+
+  const links = NAV_ITEMS.map(({ path, label }) => (
+    <NavLink
+      key={path}
+      to={path}
+      className={({ isActive }) =>
+        `flex min-h-[44px] items-center px-3 underline-offset-8 hover:underline ${
+          isActive ? 'font-semibold underline decoration-primary decoration-2' : ''
+        }`
+      }
+    >
+      {label}
+    </NavLink>
+  ));
+
+  const testLink = pathname !== '/test' && (
+    <Link to="/test" className="btn-primary !min-h-[44px] !px-5 !py-2">
+      {state.session ? 'Continue test' : 'Take the test'}
+    </Link>
+  );
 
   return (
-    <div className="min-h-screen flex flex-col bg-zen-gradient-subtle">
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-md border-b border-sage-100 sticky top-0 z-50">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            {/* Logo */}
-            <Link to="/" className="flex items-center gap-2 group">
-              <div className="w-10 h-10 rounded-xl bg-sage-100 flex items-center justify-center group-hover:bg-sage-200 transition-colors">
-                <Leaf className="w-5 h-5 text-sage-600" />
-              </div>
-              <div className="hidden sm:block">
-                <span className="font-serif font-semibold text-lg text-sage-800">
-                  Big Five
-                </span>
-                <span className="text-sage-500 text-sm block -mt-1">
-                  Personality Test
-                </span>
-              </div>
-            </Link>
-
-            {/* Navigation */}
-            <nav className="flex items-center gap-1">
-              {navItems.map(({ path, label, icon: Icon }) => {
-                const isActive = location.pathname === path;
-                return (
-                  <Link
-                    key={path}
-                    to={path}
-                    className={`
-                      flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium
-                      transition-all duration-300
-                      ${
-                        isActive
-                          ? 'bg-sage-100 text-sage-800'
-                          : 'text-warm-500 hover:text-sage-700 hover:bg-sage-50'
-                      }
-                    `}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span className="hidden sm:block">{label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-40 bg-canvas">
+        <div className="container-content flex items-center justify-between py-4">
+          <Link
+            to="/"
+            className="flex min-h-[44px] items-center gap-3 font-display text-body-lg font-bold"
+          >
+            <img src="/favicon.svg" alt="" className="h-8 w-8" />
+            Big Five
+          </Link>
+          <nav aria-label="Main" className="hidden items-center gap-3 md:flex">
+            {links}
+            {testLink}
+          </nav>
+          <button
+            type="button"
+            className="flex h-11 w-11 items-center justify-center rounded-full md:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X /> : <Menu />}
+          </button>
         </div>
+        {menuOpen && (
+          <nav
+            id="mobile-menu"
+            aria-label="Main"
+            className="container-content flex flex-col gap-2 pb-6 md:hidden"
+          >
+            {links}
+            {testLink}
+          </nav>
+        )}
       </header>
 
-      {/* Main Content */}
       <main className="flex-1">{children}</main>
 
-      {/* Footer */}
-      <footer className="bg-white/50 border-t border-sage-100 py-8 mt-auto">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-2">
-              <Leaf className="w-4 h-4 text-sage-400" />
-              <p className="text-sm text-warm-500">
-                Based on the IPIP-NEO-120 • Public Domain
-              </p>
-            </div>
-            <div className="flex items-center gap-4 text-sm text-warm-500">
-              <Link
-                to="/about"
-                className="hover:text-sage-600 transition-colors"
-              >
-                About
+      <footer className="container-content mt-20 text-body-sm text-muted">
+        <div className="flex flex-col justify-between gap-8 border-t border-hairline py-10 md:flex-row">
+          <p className="max-w-md">
+            For learning about yourself, not for diagnosis or for decisions
+            about health, work or law.
+          </p>
+          <ul className="flex flex-wrap gap-x-8 gap-y-3">
+            <li>
+              <Link to="/about" className="hover:underline">
+                How it works
               </Link>
-              <span className="text-sage-300">•</span>
+            </li>
+            <li>
               <a
                 href="https://ipip.ori.org/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-sage-600 transition-colors"
+                className="hover:underline"
               >
-                IPIP
+                IPIP item pool
               </a>
-            </div>
-          </div>
-          <p className="text-xs text-warm-400 text-center mt-4 max-w-xl mx-auto">
-            This assessment is for educational and self-reflection purposes
-            only. It is not a clinical diagnosis tool.
-          </p>
-          <p className="text-xs text-warm-400 text-center mt-3">
-            Developed by{' '}
-            <a
-              href="https://hamadler.xyz"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sage-500 hover:text-sage-600 transition-colors"
-            >
-              Hama Dler
-            </a>
-          </p>
+            </li>
+            <li>
+              <a
+                href="https://7ama.dev"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:underline"
+              >
+                Developed by Hama Dler
+              </a>
+            </li>
+          </ul>
         </div>
       </footer>
     </div>
