@@ -46,7 +46,13 @@ export default function PDFReport({
     async (isCancelled: () => boolean) => {
       try {
         await document.fonts.ready;
-        const pdf = new jsPDF({ unit: 'px', format: [PAGE_WIDTH, PAGE_HEIGHT] });
+        const pdf = new jsPDF({
+          unit: 'px',
+          format: [PAGE_WIDTH, PAGE_HEIGHT],
+          // Without this, jsPDF does not treat px as 1/96 inch and the pages
+          // come out larger than A4.
+          hotfixes: ['px_scaling'],
+        });
         const pages = pagesRef.current!.querySelectorAll<HTMLElement>(
           '[data-pdf-page]',
         );
@@ -169,8 +175,8 @@ function ReportPages({
               <>
                 <p>
                   The dot is your percentile: at the 70th, you scored higher
-                  than 70 in 100 people. The shaded band is the likely range if
-                  you took the test again.
+                  than 70 in 100 people. The shaded band is the likely range of
+                  your true score, since no test is exact.
                 </p>
                 <p>On the shape, the dashed line is the average.</p>
               </>

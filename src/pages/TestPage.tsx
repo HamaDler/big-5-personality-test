@@ -21,6 +21,13 @@ const SECONDS_PER_QUESTION = 7;
 
 export default function TestPage() {
   const { state, startTest } = useTest();
+  const index = state.session?.currentQuestionIndex;
+
+  // The path stays /test between questions, so ScrollToTop does not run. On
+  // small screens the next question would otherwise start out of view.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [index]);
 
   if (!state.session) return <Intro onStart={startTest} />;
   if (state.session.currentQuestionIndex >= questions.length) {

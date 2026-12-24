@@ -60,6 +60,8 @@ export function getPercentile(
 /**
  * 80% likely range of a score, in percentiles, from the scale's standard error
  * of measurement. Short scales are less precise, so facets get wider ranges.
+ * This is the range of the true score. A second test has measurement error of
+ * its own, so do not present it as the range of a retake.
  */
 export function getLikelyRange(
   scale: ScaleId,

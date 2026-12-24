@@ -14,7 +14,7 @@ A free Big Five personality test that runs entirely in the browser. It uses the 
 
 - **The published IPIP-NEO-120**: all 120 public domain items, in the original order and with the original scoring key
 - **Percentile scores**: see how you compare with others, optionally of the same sex and age
-- **Likely ranges**: every score shows how much it could shift if you took the test again
+- **Likely ranges**: every score shows where your true score probably falls, since no test is exact
 - **30 facets**: 6 narrower traits behind each of the five
 - **Answer checks**: a notice appears when answers look rushed or inconsistent
 

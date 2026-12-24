@@ -99,7 +99,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             </li>
             <li>
               <a
-                href="https://hamadler.xyz"
+                href="https://7ama.dev"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline"

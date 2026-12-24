@@ -143,8 +143,9 @@ function Results({ results }: { results: TestResults }) {
           {hasNorms && (
             <p className="mt-10 max-w-reading text-body-sm text-muted">
               The dot is your percentile: at the 70th, you scored higher than
-              70 in 100 people. The shaded band is the likely range if you took
-              the test again. On the shape, the dashed line is the average.
+              70 in 100 people. The shaded band is the likely range of
+              your true score, since no test is exact. On the shape, the dashed
+              line is the average.
             </p>
           )}
         </section>
